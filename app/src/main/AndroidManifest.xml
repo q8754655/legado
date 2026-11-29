@@ -290,6 +290,11 @@
             android:name=".ui.book.author.AuthorBooksActivity"
             android:launchMode="singleTop"
             android:screenOrientation="behind" />
+        <!-- 分类书库页 -->
+        <activity
+            android:name=".ui.book.category.CategoryBooksActivity"
+            android:launchMode="singleTop"
+            android:screenOrientation="behind" />
         <!-- 书源调试 -->
         <activity
             android:name=".ui.book.source.debug.BookSourceDebugActivity"
