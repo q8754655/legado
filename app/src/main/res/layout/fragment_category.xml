@@ -9,6 +9,8 @@
         android:layout_width="96dp"
         android:layout_height="match_parent"
         android:background="@color/background"
+        android:paddingTop="48dp"
+        android:clipToPadding="false"
         android:scrollbars="none" />
 
     <View
@@ -22,7 +24,10 @@
         android:layout_height="match_parent"
         android:layout_weight="1"
         android:clipToPadding="false"
-        android:padding="10dp"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="58dp"
+        android:paddingBottom="10dp"
         android:scrollbars="none" />
 
 </LinearLayout>
