@@ -56,8 +56,9 @@ object AuthorProfileRepository {
 
             try {
                 val fresh = fetchFresh(author, books)
-                if (fresh.bio.isBlank() && cached != null && cleanBio(cached.bio).isNotBlank()) {
-                    fresh.copy(bio = cleanBio(cached.bio))
+                if (fresh.bio.isBlank() && cached != null) {
+                    val cachedBio = if (cached.source == "baike") cleanBaikeBio(cached.bio) else cleanBio(cached.bio)
+                    if (cachedBio.isNotBlank()) fresh.copy(bio = cachedBio) else fresh
                 } else {
                     fresh
                 }.also {
@@ -91,10 +92,11 @@ object AuthorProfileRepository {
             qidianBio = cleanBio(q.bio)
         }
 
-        // 3. 百度百科: 简介主来源
+        // 3. 百度百科: 作者简介权威主来源 (用户定案: 百科最准)
+        //    用 cleanBaikeBio 专用清洗, 不套起点导航黑名单(百科简介常含"起点中文网"等真实描述词)
         fetchBaike(author)?.let { b ->
-            val bv = cleanBio(b.bio)
-            if (bv.length > bio.length) {
+            val bv = cleanBaikeBio(b.bio)
+            if (bv.isNotBlank()) {
                 bio = bv
                 source = "baike"
             }
@@ -275,11 +277,39 @@ object AuthorProfileRepository {
         val encoded = URLEncoder.encode(author, "UTF-8")
         val js = """
             (function() {
+              function clean(s) {
+                return ((s || '') + '')
+                  .replace(/\[\d+\]/g, '')            // 去 [1] [2] 引用角标
+                  .replace(/百度百科$/, '')           // 去 meta 描述尾巴
+                  .replace(/\s+/g, ' ').trim();
+              }
               var summary = '';
-              var el = document.querySelector('.lemma-summary');
-              if (el) summary = ((el.innerText || el.textContent || '') + '').trim();
-              var meta = document.querySelector('meta[name="description"]');
-              if (!summary && meta) summary = (meta.content || '').trim();
+              // 多套选择器兜底, 覆盖百科改版后的多种容器
+              var sels = [
+                '.lemma-summary .content', '.lemma-summary',
+                '[class*="lemma-summary"]', '.lemma-desc',
+                '.basic-info + div', 'div.para'
+              ];
+              for (var i = 0; i < sels.length && !summary; i++) {
+                var el = document.querySelector(sels[i]);
+                if (el) summary = clean(el.innerText || el.textContent || '');
+              }
+              // meta 描述/og 兜底 (百科 description 通常就是概述)
+              var metas = ['meta[name="description"]', 'meta[property="og:description"]'];
+              for (var k = 0; k < metas.length && !summary; k++) {
+                var m = document.querySelector(metas[k]);
+                if (m) summary = clean(m.content || '');
+              }
+              // 多段 para 聚合 (若上面只拿到很短的段落)
+              if (summary.length < 40) {
+                var par = document.querySelectorAll('.lemma-summary .para, div.para');
+                var joined = '';
+                for (var p = 0; p < par.length && joined.length < 300; p++) {
+                  var t = clean(par[p].innerText || par[p].textContent || '');
+                  if (t.length > 8) joined += (joined ? ' ' : '') + t;
+                }
+                if (joined.length > summary.length) summary = joined;
+              }
               var avatar = '';
               var og = document.querySelector('meta[property="og:image"]');
               if (og) avatar = og.content || '';
@@ -387,6 +417,20 @@ object AuthorProfileRepository {
         return text
     }
 
+    // 百度百科专用清洗: 百科简介含"起点中文网/阅文集团/都市题材"等真实描述词,
+    // 不能套 cleanBio 的导航黑名单, 否则权威简介被误杀成空 -> 兜底到书籍简介。
+    private fun cleanBaikeBio(value: String?, max: Int = 300): String {
+        val text = cleanText(value, max)
+            .replace(Regex("\\[\\d+\\]"), "")       // 去 [1][2] 引用角标
+            .replace(Regex("[\\u00a0\\s]+"), " ")
+            .trim()
+        if (text.length < 12) return ""
+        // 仅拦截真正的页面壳/错误页, 不拦描述性词汇
+        if (text.startsWith("百度百科") && text.length < 40) return ""
+        if (BIO_NAV_STRONG.count { text.contains(it) } >= 3) return ""
+        return text
+    }
+
     // 起点/百科默认头像占位图: images/user.bcb60..png 等, 不作为真实头像
     private val AVATAR_NOISE = listOf(
         "images/user", "default", "noavatar", "placeholder", "logo", "/user.png", "user.bcb"
@@ -402,7 +446,10 @@ object AuthorProfileRepository {
 
     private fun isJunkProfile(p: AuthorProfile): Boolean {
         if (p.avatar.isNotBlank() && cleanAvatar(p.avatar).isBlank()) return true
-        if (p.bio.isNotBlank() && cleanBio(p.bio).isBlank()) return true
+        if (p.bio.isNotBlank()) {
+            val cleaned = if (p.source == "baike") cleanBaikeBio(p.bio) else cleanBio(p.bio)
+            if (cleaned.isBlank()) return true
+        }
         return false
     }
 
