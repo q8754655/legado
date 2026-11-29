@@ -12,20 +12,20 @@
         android:layout_height="match_parent"
         android:contentDescription="@string/bg_image"
         android:scaleType="centerCrop"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
     <LinearLayout
         android:id="@+id/vw_bg"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#50000000"
+        android:background="@drawable/bg_gradient_cover"
         android:orientation="vertical">
 
         <io.legado.app.ui.widget.TitleBar
             android:id="@+id/title_bar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:layout_constraintTop_toTopOf="parent"
             app:themeMode="dark"
             app:title="@string/book_info" />
 
@@ -39,163 +39,163 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent">
 
-            <io.legado.app.ui.widget.NoChildScrollNestedScrollView
-                android:id="@+id/scroll_view"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1.0"
-                android:fillViewport="true"
-                android:fitsSystemWindows="false"
-                android:focusable="true"
-                android:padding="0dp"
-                android:scrollbarStyle="outsideOverlay"
-                android:scrollbars="vertical">
-
-                <LinearLayout
+                <io.legado.app.ui.widget.NoChildScrollNestedScrollView
+                    android:id="@+id/scroll_view"
                     android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:orientation="vertical">
-
-                    <RelativeLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp">
-
-                        <io.legado.app.ui.widget.image.ArcView
-                            android:id="@+id/arc_view"
-                            android:layout_width="match_parent"
-                            android:layout_height="78dp"
-                            android:layout_marginTop="90dp"
-                            app:arcDirectionTop="true"
-                            app:arcHeight="36dp"
-                            app:bgColor="@color/background" />
-
-                        <androidx.cardview.widget.CardView
-                            android:id="@+id/iv_cover_c"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_centerHorizontal="true"
-                            android:layout_margin="3dp"
-                            app:cardCornerRadius="5dp"
-                            app:cardElevation="8dp">
-
-                            <io.legado.app.ui.widget.image.CoverImageView
-                                android:id="@+id/iv_cover"
-                                android:layout_width="110dp"
-                                android:layout_height="160dp"
-                                android:contentDescription="@string/img_cover"
-                                android:scaleType="centerCrop"
-                                android:src="@drawable/image_cover_default" />
-
-                        </androidx.cardview.widget.CardView>
-
-                    </RelativeLayout>
+                    android:layout_height="match_parent"
+                    android:fillViewport="true"
+                    android:fitsSystemWindows="false"
+                    android:focusable="true"
+                    android:padding="0dp"
+                    android:scrollbarStyle="outsideOverlay"
+                    android:scrollbars="vertical">
 
                     <LinearLayout
-                        android:id="@+id/ll_info"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:background="@color/background"
-                        android:orientation="vertical"
-                        android:paddingLeft="8dp"
-                        android:paddingRight="8dp"
-                        android:paddingBottom="8dp">
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
 
-                        <LinearLayout
+                        <RelativeLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:orientation="vertical"
-                            android:paddingLeft="10dp"
+                            android:paddingStart="16dp"
                             android:paddingTop="8dp"
-                            android:paddingRight="10dp"
-                            android:paddingBottom="3dp">
+                            android:paddingEnd="16dp"
+                            android:paddingBottom="16dp">
 
-                            <HorizontalScrollView
-                                android:layout_width="wrap_content"
+                            <io.legado.app.ui.widget.image.ArcView
+                                android:id="@+id/arc_view"
+                                android:layout_width="match_parent"
+                                android:layout_height="96dp"
+                                android:layout_alignParentTop="true"
+                                android:layout_marginTop="88dp"
+                                app:arcDirectionTop="true"
+                                app:arcHeight="30dp"
+                                app:bgColor="@color/background" />
+
+                            <androidx.cardview.widget.CardView
+                                android:id="@+id/iv_cover_c"
+                                android:layout_width="124dp"
+                                android:layout_height="176dp"
+                                android:layout_alignParentStart="true"
+                                android:layout_marginTop="6dp"
+                                app:cardCornerRadius="10dp"
+                                app:cardElevation="10dp">
+
+                                <io.legado.app.ui.widget.image.CoverImageView
+                                    android:id="@+id/iv_cover"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:contentDescription="@string/img_cover"
+                                    android:scaleType="centerCrop"
+                                    android:src="@drawable/image_cover_default" />
+
+                            </androidx.cardview.widget.CardView>
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_gravity="center"
-                                android:layout_marginBottom="6dp"
-                                android:scrollbars="none">
+                                android:layout_alignTop="@id/iv_cover_c"
+                                android:layout_marginStart="14dp"
+                                android:layout_toEndOf="@id/iv_cover_c"
+                                android:orientation="vertical">
 
                                 <TextView
                                     android:id="@+id/tv_name"
-                                    android:layout_width="wrap_content"
+                                    android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
+                                    android:ellipsize="end"
                                     android:includeFontPadding="false"
-                                    android:singleLine="true"
+                                    android:lineSpacingExtra="2dp"
+                                    android:maxLines="2"
+                                    android:shadowColor="#80000000"
+                                    android:shadowDx="0dp"
+                                    android:shadowDy="1dp"
+                                    android:shadowRadius="3dp"
                                     android:text="@string/book_name"
-                                    android:textColor="@color/primaryText"
-                                    android:textSize="18sp"
+                                    android:textColor="@android:color/white"
+                                    android:textSize="20sp"
+                                    android:textStyle="bold"
                                     tools:ignore="RtlHardcoded" />
-                            </HorizontalScrollView>
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="10dp"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal"
+                                    tools:ignore="UseCompoundDrawables">
+
+                                    <TextView
+                                        android:id="@+id/tv_author"
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:ellipsize="end"
+                                        android:includeFontPadding="false"
+                                        android:singleLine="true"
+                                        android:text="@string/author"
+                                        android:textColor="#E6FFFFFF"
+                                        android:textSize="14sp"
+                                        tools:ignore="NestedWeights,RtlSymmetry" />
+
+                                    <ImageView
+                                        android:layout_width="16dp"
+                                        android:layout_height="16dp"
+                                        android:layout_marginStart="6dp"
+                                        android:contentDescription="@string/author"
+                                        android:src="@drawable/ic_arrow_right"
+                                        app:tint="@android:color/white" />
+
+                                </LinearLayout>
+
+                            </LinearLayout>
+
+                        </RelativeLayout>
+
+                        <LinearLayout
+                            android:id="@+id/ll_info"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_dialog_round_top"
+                            android:orientation="vertical"
+                            android:paddingStart="16dp"
+                            android:paddingTop="18dp"
+                            android:paddingEnd="16dp"
+                            android:paddingBottom="18dp">
 
                             <io.legado.app.ui.widget.LabelsBar
                                 android:id="@+id/lb_kind"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginBottom="6dp"
+                                android:layout_marginBottom="8dp"
                                 android:visibility="gone"
                                 app:alignItems="center"
                                 app:flexDirection="row"
                                 app:flexWrap="wrap"
                                 app:justifyContent="center" />
 
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="vertical"
-                            android:paddingLeft="8dp"
-                            android:paddingRight="8dp"
-                            android:paddingBottom="8dp">
+                            <View
+                                android:layout_width="match_parent"
+                                android:layout_height="1dp"
+                                android:layout_marginTop="2dp"
+                                android:layout_marginBottom="4dp"
+                                android:background="@color/bg_divider_line" />
 
                             <LinearLayout
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:gravity="center_vertical"
                                 android:orientation="horizontal"
-                                android:paddingTop="3dp"
-                                android:paddingBottom="3dp"
+                                android:paddingTop="5dp"
+                                android:paddingBottom="5dp"
                                 tools:ignore="UseCompoundDrawables">
-
-                                <ImageView
-                                    android:layout_width="18dp"
-                                    android:layout_height="18dp"
-                                    android:layout_marginEnd="6dp"
-                                    android:contentDescription="@string/author"
-                                    android:src="@drawable/ic_author"
-                                    app:tint="@color/tv_text_summary" />
-
-                                <TextView
-                                    android:id="@+id/tv_author"
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_weight="1"
-                                    android:ellipsize="end"
-                                    android:includeFontPadding="false"
-                                    android:paddingEnd="6dp"
-                                    android:singleLine="true"
-                                    android:text="@string/author"
-                                    android:textColor="@color/tv_text_summary"
-                                    android:textSize="13sp"
-                                    tools:ignore="NestedWeights,RtlSymmetry" />
-
-                            </LinearLayout>
-
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:gravity="center_vertical"
-                                android:orientation="horizontal"
-                                android:paddingTop="3dp"
-                                android:paddingBottom="3dp">
 
                                 <ImageView
                                     android:id="@+id/iv_web"
                                     android:layout_width="18dp"
                                     android:layout_height="18dp"
-                                    android:layout_marginEnd="6dp"
+                                    android:layout_marginEnd="10dp"
                                     android:contentDescription="@string/origin_format"
                                     android:src="@drawable/ic_web_outline"
                                     app:tint="@color/tv_text_summary" />
@@ -207,7 +207,6 @@
                                     android:layout_weight="1"
                                     android:ellipsize="end"
                                     android:includeFontPadding="false"
-                                    android:paddingEnd="6dp"
                                     android:singleLine="true"
                                     android:textColor="@color/tv_text_summary"
                                     android:textSize="13sp"
@@ -219,11 +218,11 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginStart="8dp"
-                                    android:paddingLeft="5dp"
-                                    android:paddingRight="5dp"
+                                    android:paddingStart="8dp"
+                                    android:paddingEnd="8dp"
                                     android:text="@string/change_origin"
-                                    android:textSize="13sp"
-                                    app:radius="2dp" />
+                                    android:textSize="12sp"
+                                    app:radius="14dp" />
 
                             </LinearLayout>
 
@@ -232,15 +231,15 @@
                                 android:layout_height="wrap_content"
                                 android:gravity="center_vertical"
                                 android:orientation="horizontal"
-                                android:paddingTop="3dp"
-                                android:paddingBottom="3dp"
+                                android:paddingTop="5dp"
+                                android:paddingBottom="5dp"
                                 tools:ignore="UseCompoundDrawables">
 
                                 <ImageView
                                     android:id="@+id/ic_book_last"
                                     android:layout_width="18dp"
                                     android:layout_height="18dp"
-                                    android:layout_marginEnd="6dp"
+                                    android:layout_marginEnd="10dp"
                                     android:contentDescription="@string/read_dur_progress"
                                     android:src="@drawable/ic_book_last"
                                     app:tint="@color/tv_text_summary" />
@@ -252,7 +251,6 @@
                                     android:layout_weight="1"
                                     android:ellipsize="end"
                                     android:includeFontPadding="false"
-                                    android:paddingEnd="6dp"
                                     android:singleLine="true"
                                     android:textColor="@color/tv_text_summary"
                                     android:textSize="13sp"
@@ -266,14 +264,15 @@
                                 android:layout_height="wrap_content"
                                 android:gravity="center_vertical"
                                 android:orientation="horizontal"
-                                android:paddingTop="3dp"
-                                android:paddingBottom="3dp">
+                                android:paddingTop="5dp"
+                                android:paddingBottom="5dp"
+                                tools:ignore="UseCompoundDrawables">
 
                                 <ImageView
                                     android:layout_width="18dp"
                                     android:layout_height="18dp"
-                                    android:layout_marginEnd="6dp"
-                                    android:contentDescription="@string/read_dur_progress"
+                                    android:layout_marginEnd="10dp"
+                                    android:contentDescription="@string/group_s"
                                     android:src="@drawable/ic_groups"
                                     app:tint="@color/tv_text_summary" />
 
@@ -284,7 +283,6 @@
                                     android:layout_weight="1"
                                     android:ellipsize="end"
                                     android:includeFontPadding="false"
-                                    android:paddingEnd="6dp"
                                     android:singleLine="true"
                                     android:textColor="@color/tv_text_summary"
                                     android:textSize="13sp"
@@ -296,11 +294,11 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginStart="8dp"
-                                    android:paddingLeft="5dp"
-                                    android:paddingRight="5dp"
+                                    android:paddingStart="8dp"
+                                    android:paddingEnd="8dp"
                                     android:text="@string/change_group"
-                                    android:textSize="13sp"
-                                    app:radius="2dp" />
+                                    android:textSize="12sp"
+                                    app:radius="14dp" />
 
                             </LinearLayout>
 
@@ -310,14 +308,15 @@
                                 android:layout_height="wrap_content"
                                 android:gravity="center_vertical"
                                 android:orientation="horizontal"
-                                android:paddingTop="3dp"
-                                android:paddingBottom="3dp">
+                                android:paddingTop="5dp"
+                                android:paddingBottom="5dp"
+                                tools:ignore="UseCompoundDrawables">
 
                                 <ImageView
                                     android:layout_width="18dp"
                                     android:layout_height="18dp"
-                                    android:layout_marginEnd="6dp"
-                                    android:contentDescription="@string/read_dur_progress"
+                                    android:layout_marginEnd="10dp"
+                                    android:contentDescription="@string/toc_s"
                                     android:src="@drawable/ic_folder_open"
                                     app:tint="@color/tv_text_summary" />
 
@@ -328,7 +327,6 @@
                                     android:layout_weight="1"
                                     android:ellipsize="end"
                                     android:includeFontPadding="false"
-                                    android:paddingEnd="6dp"
                                     android:singleLine="true"
                                     android:textColor="@color/tv_text_summary"
                                     android:textSize="13sp"
@@ -340,20 +338,23 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginStart="8dp"
-                                    android:paddingLeft="5dp"
-                                    android:paddingRight="5dp"
+                                    android:paddingStart="8dp"
+                                    android:paddingEnd="8dp"
                                     android:text="@string/view_toc"
-                                    android:textSize="13sp"
-                                    app:radius="2dp" />
+                                    android:textSize="12sp"
+                                    app:radius="14dp" />
 
                             </LinearLayout>
 
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="vertical">
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="14dp"
+                                android:layout_marginBottom="6dp"
+                                android:text="@string/book_intro"
+                                android:textColor="@color/primaryText"
+                                android:textSize="15sp"
+                                android:textStyle="bold" />
 
                             <FrameLayout
                                 android:id="@+id/tv_intro_container"
@@ -363,13 +364,13 @@
                             <io.legado.app.ui.widget.text.AccentTextView
                                 android:id="@+id/tv_intro_toggle"
                                 android:layout_width="wrap_content"
-                                android:layout_height="48dp"
+                                android:layout_height="44dp"
                                 android:layout_gravity="end"
                                 android:background="?attr/selectableItemBackground"
                                 android:clickable="true"
                                 android:focusable="true"
                                 android:gravity="center"
-                                android:minWidth="48dp"
+                                android:minWidth="56dp"
                                 android:paddingHorizontal="12dp"
                                 android:text="@string/book_intro_expand"
                                 android:textSize="14sp"
@@ -380,9 +381,7 @@
 
                     </LinearLayout>
 
-                </LinearLayout>
-
-            </io.legado.app.ui.widget.NoChildScrollNestedScrollView>
+                </io.legado.app.ui.widget.NoChildScrollNestedScrollView>
 
             </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
@@ -406,32 +405,36 @@
             android:background="@color/background_menu"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="12dp"
-            android:paddingVertical="8dp"
+            android:paddingStart="16dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="10dp"
             app:layout_constraintBottom_toBottomOf="parent">
 
             <io.legado.app.ui.widget.text.AccentTonalBgTextView
                 android:id="@+id/tv_shelf"
                 android:layout_width="0dp"
-                android:layout_height="48dp"
+                android:layout_height="50dp"
                 android:layout_weight="1"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:text="@string/remove_from_bookshelf"
                 android:textSize="15sp"
-                app:radius="8dp" />
+                android:textStyle="bold"
+                app:radius="25dp" />
 
             <io.legado.app.ui.widget.text.AccentBgTextView
                 android:id="@+id/tv_read"
                 android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_weight="1"
+                android:layout_height="50dp"
                 android:layout_marginStart="12dp"
+                android:layout_weight="1.25"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:text="@string/reading"
-                android:textSize="15sp"
-                app:radius="8dp" />
+                android:textSize="16sp"
+                android:textStyle="bold"
+                app:radius="25dp" />
 
         </LinearLayout>
 
