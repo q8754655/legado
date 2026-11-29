@@ -405,6 +405,32 @@ class EpubFile(var book: Book) : AutoCloseable {
         return readingChapters
     }
 
+    /**
+     * Some converted EPUBs keep duplicated 'OEBPS/' prefixes in nav hrefs.
+     * epublib stores those invalid TOC refs, so resolve them against real
+     * resources here instead of returning an empty chapter list.
+     */
+    private fun resolveEpubHref(href: String?): String? {
+        if (href.isNullOrBlank()) return null
+        val path = href.substringBefore("#")
+        val fragment = if (href.contains("#")) href.substringAfter("#") else null
+        val candidates = LinkedHashSet<String>()
+        var candidate = path
+        while (candidate.isNotBlank() && candidates.size < 4) {
+            candidates.add(candidate)
+            candidate = when {
+                candidate.startsWith("OEBPS/OEBPS/") -> candidate.removePrefix("OEBPS/")
+                candidate.startsWith("OEBPS/") -> candidate.removePrefix("OEBPS/")
+                candidate.startsWith("./") -> candidate.removePrefix("./")
+                candidate.startsWith("../") -> candidate.removePrefix("../")
+                else -> break
+            }
+        }
+        val resolved = candidates.firstOrNull { epubBook?.resources?.getByHref(it) != null }
+            ?: return null
+        return if (fragment.isNullOrEmpty()) resolved else "$resolved#$fragment"
+    }
+
     /*获取书籍起始页内容。部分书籍第一章之前存在封面，引言，扉页等内容*/
     /*tile获取不同书籍风格杂乱，格式化处理待优化*/
     private fun parseFirstPage(
@@ -413,7 +439,8 @@ class EpubFile(var book: Book) : AutoCloseable {
     ) {
         val contents = epubBook?.contents
         if (epubBook == null || contents == null || refs == null) return
-        val firstHref = epubTocNodes(refs).firstOrNull { it.href != null }?.href ?: return
+        val rawFirstHref = epubTocNodes(refs).firstOrNull { it.href != null }?.href ?: return
+        val firstHref = resolveEpubHref(rawFirstHref) ?: rawFirstHref
         var i = 0
         while (i < contents.size) {
             val content = contents[i]
@@ -458,11 +485,16 @@ class EpubFile(var book: Book) : AutoCloseable {
         refs: List<TOCReference>?,
     ) {
         refs?.forEach { ref ->
-            if (ref.resource != null) {
+            val resolvedHref = if (ref.resource != null) {
+                ref.completeHref
+            } else {
+                resolveEpubHref(ref.completeHref)
+            }
+            if (resolvedHref != null) {
                 val chapter = BookChapter()
                 chapter.bookUrl = book.bookUrl
                 chapter.title = ref.title
-                chapter.url = ref.completeHref
+                chapter.url = resolvedHref
                 chapter.startFragmentId = ref.fragmentId
                 chapter.isVolume = !ref.children.isNullOrEmpty()
                 chapterList.add(chapter)
