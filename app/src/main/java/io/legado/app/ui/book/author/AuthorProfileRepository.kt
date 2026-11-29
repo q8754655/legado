@@ -275,6 +275,44 @@ object AuthorProfileRepository {
 
     private suspend fun fetchBaike(author: String): AuthorProfile? {
         val encoded = URLEncoder.encode(author, "UTF-8")
+
+        // 主路径: 百度百科开放 API (BaikeLemmaCardApi), 纯 JSON + OkHttp,
+        // 绕开 baike.baidu.com/item 页面对 WebView/客户端返回的安全验证 captcha。
+        // abstract = 权威概述, image = 词条头像。
+        val apiUrl = "https://baike.baidu.com/api/openapi/BaikeLemmaCardApi" +
+            "?scope=103&format=json&appid=379020&bk_key=$encoded"
+        val apiBody = runCatching {
+            AnalyzeUrl(apiUrl).getStrResponseAwait(useWebView = false, skipRateLimit = true).body
+        }.getOrNull()
+        if (!apiBody.isNullOrBlank()) {
+            val json = runCatching {
+                GSON.fromJson(apiBody.trim(), JsonObject::class.java)
+            }.getOrNull()
+            if (json != null) {
+                var abstract = json.stringMember("abstract").orEmpty()
+                var image = json.stringMember("image").orEmpty()
+                // key 不匹配则放弃 (避免同名不同人/消歧义)
+                val key = json.stringMember("key").orEmpty()
+                if (key.isNotBlank() && key != author.trim()) {
+                    val cardHit = runCatching {
+                        json.getAsJsonArray("card")?.any { el ->
+                            el.isJsonObject && el.asJsonObject.getAsJsonArray("value")
+                                ?.any { v -> v.asString.contains(author.trim()) } == true
+                        } == true
+                    }.getOrDefault(false)
+                    if (!cardHit) abstract = ""
+                }
+                if (abstract.isNotBlank() || image.isNotBlank()) {
+                    return AuthorProfile(
+                        bio = abstract,
+                        avatar = image,
+                        source = "baike"
+                    )
+                }
+            }
+        }
+
+        // 兜底路径: 词条页面 WebView 解析 (多数情况会被安全验证拦, 保留兼容)
         val js = """
             (function() {
               function clean(s) {
