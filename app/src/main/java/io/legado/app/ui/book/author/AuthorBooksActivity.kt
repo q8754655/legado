@@ -46,7 +46,6 @@ class AuthorBooksActivity : BaseActivity<ActivityAuthorBooksBinding>() {
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        super.onActivityCreated(savedInstanceState)
         binding.titleBar.title = author
         binding.tvAuthorName.text = author.ifBlank { getString(R.string.author) }
         binding.tvAuthorAvatar.text = author.take(1).ifBlank { getString(R.string.author).take(1) }
