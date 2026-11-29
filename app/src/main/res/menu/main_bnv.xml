@@ -8,6 +8,10 @@
         android:icon="@drawable/ic_bottom_books"
         android:title="@string/bookshelf" />
     <item
+        android:id="@+id/menu_category"
+        android:icon="@drawable/ic_bottom_category"
+        android:title="@string/category" />
+    <item
         android:id="@+id/menu_discovery"
         android:icon="@drawable/ic_bottom_explore"
         android:title="@string/discovery" />
@@ -19,9 +23,5 @@
         android:id="@+id/menu_my_config"
         android:icon="@drawable/ic_bottom_person"
         android:title="@string/my" />
-    <item
-        android:id="@+id/menu_category"
-        android:icon="@drawable/ic_bottom_category"
-        android:title="@string/category" />
 
 </menu>
