@@ -24,14 +24,26 @@
         android:paddingBottom="16dp"
         app:layout_constraintTop_toBottomOf="@id/title_bar">
 
-        <TextView
-            android:id="@+id/tv_author_avatar"
+        <FrameLayout
             android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:background="@drawable/bg_author_avatar"
-            android:gravity="center"
-            android:textColor="@android:color/white"
-            android:textSize="24sp" />
+            android:layout_height="56dp">
+
+            <ImageView
+                android:id="@+id/iv_author_avatar"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_author_avatar"
+                android:contentDescription="@string/author"
+                android:scaleType="centerCrop" />
+
+            <TextView
+                android:id="@+id/tv_author_avatar"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:textColor="@android:color/white"
+                android:textSize="24sp" />
+        </FrameLayout>
 
         <LinearLayout
             android:layout_width="0dp"
@@ -53,6 +65,16 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/tv_author_bio"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:ellipsize="end"
+                android:maxLines="3"
+                android:textSize="13sp"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 
