@@ -54,7 +54,11 @@ class CategoryFragment() : BaseFragment(R.layout.fragment_category), MainFragmen
         rvCategory = view.findViewById(R.id.rv_category)
         rvChannel.layoutManager = LinearLayoutManager(requireContext())
         rvChannel.adapter = channelAdapter
-        rvCategory.layoutManager = GridLayoutManager(requireContext(), 2)
+        // 列数按可用宽度自适应: 每列目标约 150dp, 竖屏 2 列, 横屏/平板 4-5 列, 封面保持竖版
+        val density = resources.displayMetrics.density
+        val availableDp = (resources.displayMetrics.widthPixels / density - 96).coerceAtLeast(300f)
+        val columns = (availableDp / 150f).toInt().coerceIn(2, 6)
+        rvCategory.layoutManager = GridLayoutManager(requireContext(), columns)
         rvCategory.adapter = categoryAdapter
 
         lifecycleScope.launch {
