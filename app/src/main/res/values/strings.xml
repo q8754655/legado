@@ -1869,4 +1869,5 @@
     <string name="content_search_anchor_unavailable">The reading position could not be located after text processing. Return to the reader and try again, or choose Whole book.</string>
     <string name="content_search_result_unavailable">This result could not be located reliably in the displayed text. Check text replacement and title settings, then search again.</string>
     <string name="author_book_count">书架作品 · %1$s</string>
+    <string name="category">分类</string>
 </resources>
