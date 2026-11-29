@@ -54,10 +54,17 @@ class CategoryFragment() : BaseFragment(R.layout.fragment_category), MainFragmen
         rvCategory = view.findViewById(R.id.rv_category)
         rvChannel.layoutManager = LinearLayoutManager(requireContext())
         rvChannel.adapter = channelAdapter
-        // 列数按可用宽度自适应: 每列目标约 150dp, 竖屏 2 列, 横屏/平板 4-5 列, 封面保持竖版
-        val density = resources.displayMetrics.density
-        val availableDp = (resources.displayMetrics.widthPixels / density - 96).coerceAtLeast(300f)
-        val columns = (availableDp / 150f).toInt().coerceIn(2, 6)
+        // 竖屏固定 2 列(真实手机场景: 每列约占半屏, 封面正常竖版);
+        // 横屏/平板才按宽度自适应。旧逻辑单看 widthPixels/density, 在低 density 的窄窗口里
+        // 会算出 5-6 列, 每列被压成约 70px 窄条, 封面显示不全。
+        val isLandscape = resources.displayMetrics.widthPixels > resources.displayMetrics.heightPixels
+        val columns = if (!isLandscape) {
+            2
+        } else {
+            val density = resources.displayMetrics.density
+            val availableDp = (resources.displayMetrics.widthPixels / density - 96).coerceAtLeast(300f)
+            (availableDp / 150f).toInt().coerceIn(2, 6)
+        }
         rvCategory.layoutManager = GridLayoutManager(requireContext(), columns)
         rvCategory.adapter = categoryAdapter
 
