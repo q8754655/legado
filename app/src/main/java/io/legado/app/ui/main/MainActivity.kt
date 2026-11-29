@@ -55,6 +55,7 @@ import io.legado.app.ui.association.ImportTxtTocRuleDialog
 import io.legado.app.ui.main.bookshelf.BaseBookshelfFragment
 import io.legado.app.ui.main.bookshelf.style1.BookshelfFragment1
 import io.legado.app.ui.main.bookshelf.style2.BookshelfFragment2
+import io.legado.app.ui.main.category.CategoryFragment
 import io.legado.app.ui.main.explore.ExploreFragment
 import io.legado.app.ui.main.my.MyFragment
 import io.legado.app.ui.main.rss.RssFragment
@@ -97,19 +98,21 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     private val idExplore = 1
     private val idRss = 2
     private val idMy = 3
+    private val idCategory = 4
     private var exitTime: Long = 0
     private var bookshelfReselected: Long = 0
     private var exploreReselected: Long = 0
     private var pagePosition = 0
     private val fragmentMap = hashMapOf<Int, Fragment>()
-    private var bottomMenuCount = 4
+    private var bottomMenuCount = 5
     private val EXIT_INTERVAL = 2000L
-    private val realPositions = arrayOf(idBookshelf, idExplore, idRss, idMy)
+    private val realPositions = arrayOf(idBookshelf, idExplore, idRss, idMy, idCategory)
     private val menuIdToSlot = linkedMapOf(
         R.id.menu_bookshelf to "bookshelf",
         R.id.menu_discovery to "home",
         R.id.menu_rss to "notes",
         R.id.menu_my_config to "settings",
+        R.id.menu_category to "category",
     )
     private val adapter by lazy {
         TabFragmentPageAdapter(supportFragmentManager)
@@ -208,6 +211,11 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         when (item.itemId) {
             R.id.menu_bookshelf -> {
                 viewPagerMain.setCurrentItem(0, false)
+                true
+            }
+
+            R.id.menu_category -> {
+                viewPagerMain.setCurrentItem(realPositions.indexOf(idCategory), false)
                 true
             }
 
@@ -464,7 +472,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
                 upBottomMenu()
                 upBottomBarSkin()
                 if (it) {
-                    viewPagerMain.setCurrentItem(bottomMenuCount - 1, false)
+                    viewPagerMain.setCurrentItem(realPositions.indexOf(idMy), false)
                 }
             }
         }
@@ -491,6 +499,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             menu.findItem(R.id.menu_discovery).isVisible = showDiscovery
             menu.findItem(R.id.menu_rss).isVisible = showRss
         }
+        // 分类页常驻第5栏; 其余按显示开关排布, 保持 menu 物理索引 == fragment id 的既有耦合
         var index = 0
         if (showDiscovery) {
             index++
@@ -502,6 +511,8 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         }
         index++
         realPositions[index] = idMy
+        index++
+        realPositions[index] = idCategory
         bottomMenuCount = index + 1
         adapter.notifyDataSetChanged()
     }
@@ -655,6 +666,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
                 || (fragmentId == idExplore && any is ExploreFragment)
                 || (fragmentId == idRss && any is RssFragment)
                 || (fragmentId == idMy && any is MyFragment)
+                || (fragmentId == idCategory && any is CategoryFragment)
             ) {
                 return POSITION_UNCHANGED
             }
@@ -667,6 +679,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
                 idBookshelf2 -> BookshelfFragment2(position)
                 idExplore -> ExploreFragment(position)
                 idRss -> RssFragment(position)
+                idCategory -> CategoryFragment(position)
                 else -> MyFragment(position)
             }
         }
