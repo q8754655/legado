@@ -106,7 +106,15 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     private val fragmentMap = hashMapOf<Int, Fragment>()
     private var bottomMenuCount = 5
     private val EXIT_INTERVAL = 2000L
-    private val realPositions = arrayOf(idBookshelf, idExplore, idRss, idMy, idCategory)
+    private val realPositions = arrayOf(idBookshelf, idCategory, idExplore, idRss, idMy)
+    // menu 物理索引由 main_bnv.xml 决定; 分类插到第2位后必须显式解耦
+    private val fragmentToMenuIndex = mapOf(
+        idBookshelf to 0,
+        idCategory to 1,
+        idExplore to 2,
+        idRss to 3,
+        idMy to 4,
+    )
     private val menuIdToSlot = linkedMapOf(
         R.id.menu_bookshelf to "bookshelf",
         R.id.menu_discovery to "home",
@@ -252,7 +260,8 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
                 if (System.currentTimeMillis() - exploreReselected > 300) {
                     exploreReselected = System.currentTimeMillis()
                 } else {
-                    (fragmentMap[1] as? ExploreFragment)?.compressExplore()
+                    val explorePosition = realPositions.indexOf(idExplore)
+                    (fragmentMap[getFragmentId(explorePosition)] as? ExploreFragment)?.compressExplore()
                 }
             }
         }
@@ -499,21 +508,18 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             menu.findItem(R.id.menu_discovery).isVisible = showDiscovery
             menu.findItem(R.id.menu_rss).isVisible = showRss
         }
-        // 分类页常驻第5栏; 其余按显示开关排布, 保持 menu 物理索引 == fragment id 的既有耦合
+        // 分类页常驻第2栏; realPositions 按 menu 可见顺序排布, 选中态另走 fragmentToMenuIndex
         var index = 0
+        realPositions[index++] = idBookshelf
+        realPositions[index++] = idCategory
         if (showDiscovery) {
-            index++
-            realPositions[index] = idExplore
+            realPositions[index++] = idExplore
         }
         if (showRss) {
-            index++
-            realPositions[index] = idRss
+            realPositions[index++] = idRss
         }
-        index++
-        realPositions[index] = idMy
-        index++
-        realPositions[index] = idCategory
-        bottomMenuCount = index + 1
+        realPositions[index++] = idMy
+        bottomMenuCount = index
         adapter.notifyDataSetChanged()
     }
 
@@ -644,7 +650,8 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
 
         override fun onPageSelected(position: Int) {
             pagePosition = position
-            binding.bottomNavigationView.menu[realPositions[position]].isChecked = true
+            val menuIndex = fragmentToMenuIndex[realPositions[position]] ?: 0
+            binding.bottomNavigationView.menu[menuIndex].isChecked = true
         }
 
     }
