@@ -39,7 +39,10 @@ object AuthorProfileRepository {
             val appContext = context.applicationContext
             val key = cacheKey(author)
             val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val cached = readCache(prefs, key, author)
+            val cached = readCache(prefs, key, author)?.let { old ->
+                // 旧版假资料缓存: 导航简介或默认头像视为失效, 强制重抓
+                if (isJunkProfile(old)) null else old
+            }
             val now = System.currentTimeMillis()
 
             if (cached != null && now - cached.fetchedAt < CACHE_MS) {
@@ -53,8 +56,8 @@ object AuthorProfileRepository {
 
             try {
                 val fresh = fetchFresh(author, books)
-                if (fresh.bio.isBlank() && cached != null && cached.bio.isNotBlank()) {
-                    fresh.copy(bio = cached.bio)
+                if (fresh.bio.isBlank() && cached != null && cleanBio(cached.bio).isNotBlank()) {
+                    fresh.copy(bio = cleanBio(cached.bio))
                 } else {
                     fresh
                 }.also {
@@ -74,33 +77,34 @@ object AuthorProfileRepository {
         var bio = ""
         var authorId = ""
         var source = ""
+        var qidianBio = ""
 
+        // 1. 在线书源详情页: 只取头像, 书的简介不作作者简介
         val sourceProfile = fetchFromBookSource(author, books)
-        avatar = cleanUrl(sourceProfile.avatar)
-        bio = cleanText(sourceProfile.bio, 300)
+        avatar = cleanAvatar(sourceProfile.avatar)
         source = sourceProfile.source
 
+        // 2. 起点: 只取作者 ID 与头像, 短 bio 暂存最后兜底 (起点简介极少, 且页面导航易被误抓)
         fetchQidian(author)?.let { q ->
             authorId = q.authorId
-            if (avatar.isBlank()) avatar = cleanUrl(q.avatar)
-            if (bio.length < 12) bio = cleanText(q.bio, 300)
-            if (bio.length >= 12 && source.isBlank()) source = "qidian"
+            if (avatar.isBlank()) avatar = cleanAvatar(q.avatar)
+            qidianBio = cleanBio(q.bio)
         }
 
-        if (bio.length < 12) {
-            fetchBaike(author)?.let { b ->
-                val bv = cleanText(b.bio, 300)
-                if (bv.length > bio.length) {
-                    bio = bv
-                    source = "baike"
-                }
-                if (avatar.isBlank()) avatar = cleanUrl(b.avatar)
+        // 3. 百度百科: 简介主来源
+        fetchBaike(author)?.let { b ->
+            val bv = cleanBio(b.bio)
+            if (bv.length > bio.length) {
+                bio = bv
+                source = "baike"
             }
+            if (avatar.isBlank()) avatar = cleanAvatar(b.avatar)
         }
 
-        if (bio.length < 12) {
+        // 4. Bing 搜索兜底
+        if (bio.isBlank()) {
             fetchBing(author)?.let { bv ->
-                val cleaned = cleanText(bv, 300)
+                val cleaned = cleanBio(bv)
                 if (cleaned.length > bio.length) {
                     bio = cleaned
                     source = "search"
@@ -108,12 +112,19 @@ object AuthorProfileRepository {
             }
         }
 
-        if (bio.length < 12) {
-            val local = localIntro(books)
+        // 5. 本地 EPUB 书籍简介兜底
+        if (bio.isBlank()) {
+            val local = cleanBio(localIntro(books))
             if (local.length > bio.length) {
                 bio = local
                 source = "local"
             }
+        }
+
+        // 6. 起点短 bio 最后兜底 (已过滤导航噪声)
+        if (bio.isBlank() && qidianBio.isNotBlank()) {
+            bio = qidianBio
+            source = "qidian"
         }
 
         return AuthorProfile(
@@ -143,7 +154,7 @@ object AuthorProfileRepository {
                 ).getStrResponseAwait(useWebView = false).body
             }.getOrNull() ?: continue
 
-            runCatching {
+            val parsed = runCatching {
                 val doc = Jsoup.parse(html)
                 val exact = author.trim()
                 var avatar = ""
@@ -179,6 +190,7 @@ object AuthorProfileRepository {
                     source = if (avatar.isNotBlank()) "source" else ""
                 )
             }.getOrDefault(AuthorProfile())
+            if (parsed.avatar.isNotBlank()) return parsed
         }
         return AuthorProfile()
     }
@@ -214,7 +226,7 @@ object AuthorProfileRepository {
                 var imgs = Array.prototype.slice.call(card.querySelectorAll('img'));
                 for (var j = 0; j < imgs.length; j++) {
                   var src = imgs[j].src || imgs[j].getAttribute('data-src') || '';
-                  if (src && /author|avatar|user|head/i.test(src)) { avatar = src; break; }
+                  if (src && /author|avatar|user|head/i.test(src) && !/images\/user|default|noavatar|placeholder|logo/i.test(src)) { avatar = src; break; }
                 }
               }
               return JSON.stringify({authorId: m ? m[1] : '', avatar: avatar, bio: ''});
@@ -231,14 +243,16 @@ object AuthorProfileRepository {
                   var avatar = '';
                   var imgs = Array.prototype.slice.call(document.querySelectorAll('img'));
                   for (var i = 0; i < imgs.length; i++) {
-                    var src = imgs[i].src || imgs[i].getAttribute('data-src') || '';
-                    if (src && /avatar|head|photo|portrait|user/i.test(src)) { avatar = src; break; }
+                var src = imgs[i].src || imgs[i].getAttribute('data-src') || '';
+                if (src && /avatar|head|photo|portrait|user/i.test(src) && !/images\/user|default|noavatar|placeholder|logo/i.test(src)) { avatar = src; break; }
                   }
                   var bio = '';
+                  var navBlack = /起点中文网|全部分类|作家专区|我的书架|注册|登录|搜索|排行榜|免费阅读|下载APP/;
                   var nodes = Array.prototype.slice.call(document.querySelectorAll('p, span, div'));
                   for (var j = 0; j < nodes.length; j++) {
                     var el = nodes[j];
                     var text = ((el.innerText || el.textContent || '') + '').trim();
+                    if (navBlack.test(text)) continue;
                     if (text.length >= 10 && text.length <= 180 && /作家|白金|大神|代表|题材|作品/.test(text) && el.children.length < 3) {
                       bio = text;
                       break;
@@ -355,6 +369,42 @@ object AuthorProfileRepository {
 
     private fun cleanUrl(value: String?): String =
         value.orEmpty().trim().replace("&amp;", "&")
+
+    // 强导航词: 页面菜单特有, 命中任一即判假; 题材词在真实简介里常见, 累计多个才算导航
+    private val BIO_NAV_STRONG = listOf(
+        "起点中文网", "全部分类", "作家专区", "我的书架", "搜索", "注册", "登录",
+        "排行榜", "免费阅读", "下载APP", "客户端"
+    )
+    private val BIO_NAV_WEAK = listOf(
+        "玄幻", "都市", "仙侠", "科幻", "诸天无限", "游戏", "历史", "完本", "免费"
+    )
+
+    private fun cleanBio(value: String?, max: Int = 300): String {
+        val text = cleanText(value, max)
+        if (text.length < 12) return ""
+        if (BIO_NAV_STRONG.any { text.contains(it) }) return ""
+        if (BIO_NAV_WEAK.count { text.contains(it) } >= 3) return ""
+        return text
+    }
+
+    // 起点/百科默认头像占位图: images/user.bcb60..png 等, 不作为真实头像
+    private val AVATAR_NOISE = listOf(
+        "images/user", "default", "noavatar", "placeholder", "logo", "/user.png", "user.bcb"
+    )
+
+    private fun cleanAvatar(value: String?): String {
+        val url = cleanUrl(value)
+        if (url.isBlank()) return ""
+        val lower = url.lowercase(Locale.ROOT)
+        if (AVATAR_NOISE.any { lower.contains(it) }) return ""
+        return url
+    }
+
+    private fun isJunkProfile(p: AuthorProfile): Boolean {
+        if (p.avatar.isNotBlank() && cleanAvatar(p.avatar).isBlank()) return true
+        if (p.bio.isNotBlank() && cleanBio(p.bio).isBlank()) return true
+        return false
+    }
 
     private fun JsonObject.stringMember(name: String): String? =
         this.get(name)?.takeIf { it.isJsonPrimitive }?.asString
