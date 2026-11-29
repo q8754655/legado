@@ -260,7 +260,12 @@ class BookInfoActivity :
         binding.refreshLayout?.setColorSchemeColors(accentColor)
         binding.refreshProgressBar.secondColor = accentColor
         binding.arcView?.setBgColor(backgroundColor)
-        binding.llInfo.setBackgroundResource(R.drawable.bg_dialog_round_top)
+        // 横屏走沉浸式深色卡片，不再覆盖成竖屏的白色圆角背景
+        if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+            binding.llInfo.setBackgroundResource(0)
+        } else {
+            binding.llInfo.setBackgroundResource(R.drawable.bg_dialog_round_top)
+        }
         binding.ivCoverC.setCardBackgroundColor(backgroundColor)
         binding.flAction.setBackgroundColor(bottomBackground)
         binding.vwBg.applyNavigationBarPadding()
