@@ -1,13 +1,17 @@
 package io.legado.app.ui.book.author
 
 import android.content.Context
+import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.help.http.BackstageWebView
+import io.legado.app.model.analyzeRule.AnalyzeUrl
 import io.legado.app.utils.GSON
 import com.google.gson.JsonObject
 import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup
+import java.net.URL
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.util.Locale
@@ -71,11 +75,16 @@ object AuthorProfileRepository {
         var authorId = ""
         var source = ""
 
+        val sourceProfile = fetchFromBookSource(author, books)
+        avatar = cleanUrl(sourceProfile.avatar)
+        bio = cleanText(sourceProfile.bio, 300)
+        source = sourceProfile.source
+
         fetchQidian(author)?.let { q ->
             authorId = q.authorId
-            avatar = cleanUrl(q.avatar)
-            bio = cleanText(q.bio, 300)
-            source = "qidian"
+            if (avatar.isBlank()) avatar = cleanUrl(q.avatar)
+            if (bio.length < 12) bio = cleanText(q.bio, 300)
+            if (bio.length >= 12 && source.isBlank()) source = "qidian"
         }
 
         if (bio.length < 12) {
@@ -115,6 +124,70 @@ object AuthorProfileRepository {
             source = source,
             fetchedAt = System.currentTimeMillis()
         )
+    }
+
+    private suspend fun fetchFromBookSource(author: String, books: List<Book>): AuthorProfile {
+        for (book in books) {
+            val origin = book.origin
+            if (origin.isBlank() || !book.bookUrl.contains("://")) continue
+            val bookSource = runCatching { appDb.bookSourceDao.getBookSource(origin) }.getOrNull()
+                ?: continue
+
+            val html = runCatching {
+                AnalyzeUrl(
+                    mUrl = book.bookUrl,
+                    baseUrl = bookSource.bookSourceUrl,
+                    source = bookSource,
+                    ruleData = book,
+                    coroutineContext = currentCoroutineContext()
+                ).getStrResponseAwait(useWebView = false).body
+            }.getOrNull() ?: continue
+
+            runCatching {
+                val doc = Jsoup.parse(html)
+                val exact = author.trim()
+                var avatar = ""
+                val nodes = doc.select("a[href], span, div, h1, h2, h3, h4")
+                for (node in nodes) {
+                    val text = node.text().trim()
+                    val title = node.attr("title").trim()
+                    if (text != exact && title != exact) continue
+                    var scope = node
+                    repeat(3) {
+                        if (avatar.isBlank()) {
+                            val images = scope.select("img[src], img[data-src]")
+                            for (img in images) {
+                                val raw = img.attr("data-src").ifBlank { img.attr("src") }
+                                val lower = (raw + " " + img.attr("alt") + " " + img.className()).lowercase(Locale.ROOT)
+                                if ((lower.contains("avatar") || lower.contains("author") ||
+                                            lower.contains("head") || lower.contains("photo") ||
+                                            lower.contains("portrait") || lower.contains("user")) &&
+                                    !lower.contains("cover") && !lower.contains("default")
+                                ) {
+                                    avatar = absoluteUrl(book.bookUrl, raw)
+                                    break
+                                }
+                            }
+                        }
+                        scope = scope.parent() ?: return@repeat
+                    }
+                    if (avatar.isNotBlank()) break
+                }
+                AuthorProfile(
+                    avatar = avatar,
+                    bio = "",
+                    source = if (avatar.isNotBlank()) "source" else ""
+                )
+            }.getOrDefault(AuthorProfile())
+        }
+        return AuthorProfile()
+    }
+
+    private fun absoluteUrl(base: String, raw: String): String {
+        if (raw.isBlank()) return ""
+        return runCatching {
+            if (raw.contains("://")) raw else URL(URL(base), raw).toString()
+        }.getOrDefault(raw)
     }
 
     private suspend fun fetchQidian(author: String): AuthorProfile? {
