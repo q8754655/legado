@@ -80,7 +80,7 @@ import io.legado.app.ui.book.audio.AudioPlayActivity
 import io.legado.app.ui.book.changecover.ChangeCoverDialog
 import io.legado.app.ui.book.changesource.ChangeBookSourceDialog
 import io.legado.app.ui.book.group.GroupSelectDialog
-import io.legado.app.ui.book.manage.BookshelfManageActivity
+import io.legado.app.ui.book.author.AuthorBooksActivity
 import io.legado.app.ui.book.info.edit.BookInfoEditActivity
 import io.legado.app.ui.book.manga.ReadMangaActivity
 import io.legado.app.ui.book.read.ReadBookActivity
@@ -1123,7 +1123,7 @@ class BookInfoActivity :
                     null,
                     result = book.author
                 ) {
-                    BookshelfManageActivity.start(this@BookInfoActivity, book.author)
+                    AuthorBooksActivity.start(this@BookInfoActivity, book.author)
                 }
             }
         }
@@ -1137,7 +1137,7 @@ class BookInfoActivity :
                     null,
                     result = book.author
                 ) {
-                    BookshelfManageActivity.start(this@BookInfoActivity, book.author)
+                    AuthorBooksActivity.start(this@BookInfoActivity, book.author)
                 }
             }
             true
