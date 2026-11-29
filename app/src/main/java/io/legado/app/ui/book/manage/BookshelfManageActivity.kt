@@ -1,6 +1,7 @@
 package io.legado.app.ui.book.manage
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
@@ -89,6 +90,7 @@ class BookshelfManageActivity :
         binding.titleBar.findViewById(R.id.search_view)
     }
     private var books: List<Book>? = null
+    private var author: String? = null
     private val waitDialog by lazy { WaitDialog(this) }
     private val exportDir = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
@@ -110,10 +112,15 @@ class BookshelfManageActivity :
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         viewModel.groupId = intent.getLongExtra("groupId", -1)
+        author = intent.getStringExtra("author")
         lifecycleScope.launch {
-            viewModel.groupName = withContext(IO) {
-                appDb.bookGroupDao.getByID(viewModel.groupId)?.groupName
-                    ?: getString(R.string.no_group)
+            viewModel.groupName = if (author != null) {
+                author!!
+            } else {
+                withContext(IO) {
+                    appDb.bookGroupDao.getByID(viewModel.groupId)?.groupName
+                        ?: getString(R.string.no_group)
+                }
             }
             upTitle()
         }
@@ -238,7 +245,9 @@ class BookshelfManageActivity :
         booksFlowJob?.cancel()
         booksFlowJob = lifecycleScope.launch {
             val bookSort = AppConfig.getBookSortByGroupId(viewModel.groupId)
-            appDb.bookDao.flowByGroup(viewModel.groupId).map { list ->
+            val booksFlow = author?.let { appDb.bookDao.flowByAuthor(it) }
+                ?: appDb.bookDao.flowByGroup(viewModel.groupId)
+            booksFlow.map { list ->
                 when (bookSort) {
                     1 -> list.sortedByDescending {
                         it.latestChapterTime
@@ -516,6 +525,14 @@ class BookshelfManageActivity :
     override fun sourceOnClick(source: BookSource) {
         viewModel.changeSource(adapter.selection, source)
         viewModel.batchChangeSourceState.value = true
+    }
+
+    companion object {
+        fun start(context: Context, author: String) {
+            context.startActivity<BookshelfManageActivity> {
+                putExtra("author", author)
+            }
+        }
     }
 
 }
