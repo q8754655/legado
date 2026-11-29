@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
+import androidx.core.view.doOnLayout
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -45,6 +46,8 @@ class CategoryFragment() : BaseFragment(R.layout.fragment_category), MainFragmen
     private var channelOrder = listOf("起点", "非起点")
     private var allGroups = linkedMapOf<String, LinkedHashMap<String, MutableList<Book>>>()
     private var currentChannel = ""
+    // 竖屏按列宽动态算封面高度, 保持约 3:4 竖版海报比例(避免固定 230dp 在宽列时变正方形)
+    private var coverHeightPx = 0
 
     private val channelAdapter by lazy { ChannelAdapter() }
     private val categoryAdapter by lazy { CategoryAdapter() }
@@ -67,6 +70,11 @@ class CategoryFragment() : BaseFragment(R.layout.fragment_category), MainFragmen
         }
         rvCategory.layoutManager = GridLayoutManager(requireContext(), columns)
         rvCategory.adapter = categoryAdapter
+        rvCategory.doOnLayout {
+            val colW = ((it.width - it.paddingStart - it.paddingEnd) / columns).coerceAtLeast(120)
+            val h = (colW * 1.33f).toInt()
+            if (h != coverHeightPx) { coverHeightPx = h; categoryAdapter.notifyDataSetChanged() }
+        }
 
         lifecycleScope.launch {
             appDb.bookDao.flowAll()
@@ -156,6 +164,10 @@ class CategoryFragment() : BaseFragment(R.layout.fragment_category), MainFragmen
         }
 
         override fun onBindViewHolder(holder: CategoryVH, position: Int) {
+            if (coverHeightPx > 0) {
+                val lp = holder.cover.layoutParams
+                if (lp.height != coverHeightPx) { lp.height = coverHeightPx; holder.cover.layoutParams = lp }
+            }
             val (name, books) = currentCategories()[position]
             holder.name.text = name
             holder.count.text = getString(R.string.author_book_count, books.size.toString())
