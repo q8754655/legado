@@ -42,6 +42,7 @@ class CategoryFragment() : BaseFragment(R.layout.fragment_category), MainFragmen
 
     private lateinit var rvChannel: RecyclerView
     private lateinit var rvCategory: RecyclerView
+    private lateinit var tvCategoryTotal: TextView
 
     private var channelOrder = listOf("起点", "非起点")
     private var allGroups = linkedMapOf<String, LinkedHashMap<String, MutableList<Book>>>()
@@ -55,6 +56,11 @@ class CategoryFragment() : BaseFragment(R.layout.fragment_category), MainFragmen
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         rvChannel = view.findViewById(R.id.rv_channel)
         rvCategory = view.findViewById(R.id.rv_category)
+        tvCategoryTotal = view.findViewById(R.id.tv_category_total)
+        view.findViewById<View>(R.id.tv_category_back).setOnClickListener { requireActivity().onBackPressed() }
+        view.findViewById<View>(R.id.tv_category_all).setOnClickListener {
+            CategoryBooksActivity.start(requireContext(), currentChannel, "")
+        }
         rvChannel.layoutManager = LinearLayoutManager(requireContext())
         rvChannel.adapter = channelAdapter
         // 竖屏固定 2 列(真实手机场景: 每列约占半屏, 封面正常竖版);
@@ -86,6 +92,7 @@ class CategoryFragment() : BaseFragment(R.layout.fragment_category), MainFragmen
                         val channels = orderedChannels(groups)
                         if (currentChannel !in channels) currentChannel = channels.firstOrNull() ?: ""
                         channelAdapter.submit(channels)
+                        updateTotal()
                     }
                 }
         }
@@ -114,6 +121,12 @@ class CategoryFragment() : BaseFragment(R.layout.fragment_category), MainFragmen
         val known = channelOrder.filter { groups.containsKey(it) }
         val others = groups.keys.filter { it !in channelOrder }.sorted()
         return known + others
+    }
+
+    private fun updateTotal() {
+        if (!::tvCategoryTotal.isInitialized) return
+        val n = allGroups[currentChannel]?.values?.sumOf { it.size } ?: 0
+        tvCategoryTotal.text = "共 ${n} 部"
     }
 
     private fun currentCategories(): List<Pair<String, List<Book>>> {
@@ -145,6 +158,7 @@ class CategoryFragment() : BaseFragment(R.layout.fragment_category), MainFragmen
                     currentChannel = ch
                     channelAdapter.notifyDataSetChanged()
                     categoryAdapter.notifyDataSetChanged()
+                    updateTotal()
                 }
             }
         }
