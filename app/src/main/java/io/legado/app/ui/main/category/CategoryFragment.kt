@@ -87,6 +87,7 @@ class CategoryFragment() : BaseFragment(R.layout.fragment_category), MainFragmen
                         val channels = orderedChannels(groups)
                         if (currentChannel !in channels) currentChannel = channels.firstOrNull() ?: ""
                         channelAdapter.submit(channels)
+                        categoryAdapter.notifyDataSetChanged()
                         updateTotal()
                     }
                 }
