@@ -1,10 +1,17 @@
 package io.legado.app.ui.main.bookshelf.style1.books
 
 import android.annotation.SuppressLint
+import android.app.Dialog
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.graphics.Rect
 import android.os.Bundle
 import android.view.View
 import android.view.ViewConfiguration
+import androidx.core.content.ContextCompat
 import androidx.core.view.isGone
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
@@ -27,6 +34,7 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.ui.book.info.BookInfoActivity
+import io.legado.app.ui.book.manage.BookshelfManageActivity
 import io.legado.app.ui.main.MainViewModel
 import io.legado.app.utils.cnCompare
 import io.legado.app.utils.flowWithLifecycleAndDatabaseChangeFirst
@@ -304,6 +312,65 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
 
     override fun openBookInfo(book: Book) {
         showBookActions(book)
+    }
+
+
+    private fun showBookActions(book: Book) {
+        val ctx = requireContext()
+        val density = ctx.resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        val dialog = Dialog(ctx)
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            val bg = GradientDrawable()
+            bg.setColor(ContextCompat.getColor(ctx, R.color.background))
+            bg.cornerRadii = floatArrayOf(
+                dp(16).toFloat(), dp(16).toFloat(), dp(16).toFloat(), dp(16).toFloat(),
+                dp(16).toFloat(), dp(16).toFloat(), dp(16).toFloat(), dp(16).toFloat()
+            )
+            background = bg
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+        fun addItem(label: String, action: () -> Unit) {
+            val tv = TextView(ctx).apply {
+                text = label
+                textSize = 16f
+                setTextColor(ContextCompat.getColor(ctx, R.color.primaryText))
+                setPadding(dp(16), dp(14), dp(16), dp(14))
+                minimumHeight = dp(48)
+                setOnClickListener { dialog.dismiss(); action() }
+            }
+            box.addView(tv, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        addItem("查看详情") {
+            startActivity<BookInfoActivity> {
+                putExtra("name", book.name)
+                putExtra("author", book.author)
+            }
+        }
+        addItem(if (book.order < 0) "取消置顶" else "置顶") { pinBook(book) }
+        addItem("移到书架管理") { startActivity<BookshelfManageActivity>() }
+        dialog.setContentView(box)
+        dialog.window?.apply {
+            setGravity(Gravity.BOTTOM)
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setDimAmount(0.32f)
+        }
+        dialog.show()
+    }
+
+    private fun pinBook(book: Book) {
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            val b = appDb.bookDao.getBook(book.bookUrl) ?: book
+            val wasPinned = b.order < 0
+            b.order = if (wasPinned) 0 else appDb.bookDao.minOrder - 1
+            if (!wasPinned) b.durChapterTime = System.currentTimeMillis()
+            appDb.bookDao.update(b)
+            withContext(Dispatchers.Main) {
+                toastOnUi(if (wasPinned) "已取消置顶" else "已置顶")
+            }
+        }
     }
 
     override fun isUpdate(bookUrl: String): Boolean {
