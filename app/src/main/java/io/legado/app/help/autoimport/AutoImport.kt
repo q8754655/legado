@@ -12,10 +12,9 @@ import java.io.File
 
 /**
  * 自动导入 + 按飞牛文件夹结构自动建书架分组。
- *
  * 目录: /sdcard/小说/<频道>/<分类>/xxx.epub  例: /sdcard/小说/起点/都市/a.epub
- * 频道=起点/非起点, 分类=都市/玄幻/仙侠..., 组名="起点·都市"。
- * 只导入书架里还没有的 bookUrl; 导入后按组名 addGroup(幂等, 已打标不会重复)。
+ * 组名 = "频道·分类"(如 起点·都市)。
+ * ①新书自动导入; ②全部本地书(含已导入)按路径打组, 幂等。
  */
 object AutoImport {
 
@@ -32,7 +31,7 @@ object AutoImport {
     }
 
     private suspend fun scanOnce() = withContext(IO) {
-        // path -> groupName(频道·分类)
+        // bookUrl(path) -> 组名(频道·分类)
         val pathGroup = LinkedHashMap<String, String>()
         for (dir in scanDirs) {
             val root = File(dir)
@@ -52,36 +51,37 @@ object AutoImport {
         }
         if (pathGroup.isEmpty()) return@withContext
 
-        val uris = pathGroup.keys.map { File(it).toUri() }
-        val keys = uris.map { uri -> if (uri.scheme == "file") uri.path ?: uri.toString() else uri.toString() }
-        val existing = HashSet(appDb.bookDao.findExistingBookUrls(keys))
-        val freshIdx = keys.indices.filter { keys[it] !in existing }
-        if (freshIdx.isEmpty()) return@withContext
-
-        val freshUris = freshIdx.map { uris[it] }
-        val (_, importedBooks) = LocalBook.importFiles(freshUris)
-        if (importedBooks.isEmpty()) return@withContext
-
-        // 按组名聚合新导入的 bookUrl
-        val byGroup = LinkedHashMap<String, MutableList<String>>()
-        for (book in importedBooks) {
-            val key = if (book.bookUrl.startsWith("file://")) book.bookUrl.removePrefix("file://") else book.bookUrl
-            val g = pathGroup[key] ?: continue
-            byGroup.getOrPut(g) { mutableListOf() }.add(book.bookUrl)
+        val keys = pathGroup.keys.toList()
+        // ① 分批查已存在(避免 SQLite IN 变量超限); 只导入真正没有的
+        val existing = HashSet<String>()
+        for (chunk in keys.chunked(500)) {
+            existing.addAll(appDb.bookDao.findExistingBookUrls(chunk))
+        }
+        val fresh = keys.filter { it !in existing }
+        if (fresh.isNotEmpty()) {
+            runCatching { LocalBook.importFiles(fresh.map { File(it).toUri() }) }
         }
 
+        // ② 全量打组: 每个 path 对应的 book(无论新旧)都打上组(幂等, addGroup 只补位)
+        val byGroup = LinkedHashMap<String, MutableList<String>>()
+        for ((path, g) in pathGroup) byGroup.getOrPut(g) { mutableListOf() }.add(path)
         runCatching {
             appDb.runInTransaction {
                 val groupDao = appDb.bookGroupDao
-                for ((name, urls) in byGroup) {
+                for ((name, paths) in byGroup) {
                     var group = groupDao.getByName(name)
                     if (group == null && groupDao.canAddGroup) {
                         val gid = groupDao.getUnusedId()
                         group = BookGroup(groupId = gid, groupName = name, order = groupDao.maxOrder + 1)
                         groupDao.insert(group)
                     }
-                    group?.let { g ->
-                        urls.chunked(900).forEach { chunk -> appDb.bookDao.addGroup(chunk, g.groupId) }
+                    group ?: continue
+                    // 只给书架上真实存在的 bookUrl 打标; chunked 避免 IN 超限
+                    for (chunk in paths.chunked(500)) {
+                        val present = appDb.bookDao.findExistingBookUrls(chunk)
+                        present.chunked(300).forEach { part ->
+                            appDb.bookDao.addGroup(part, group.groupId)
+                        }
                     }
                 }
             }
