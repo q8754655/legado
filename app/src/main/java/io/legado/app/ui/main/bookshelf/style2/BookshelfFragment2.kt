@@ -318,10 +318,7 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
 
     override fun onItemLongClick(item: Any) {
         when (item) {
-            is Book -> startActivity<BookInfoActivity> {
-                putExtra("name", item.name)
-                putExtra("author", item.author)
-            }
+            is Book -> showBookActions(item)
 
             is BookGroup -> showDialogFragment(GroupEditDialog(item))
         }
