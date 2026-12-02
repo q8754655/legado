@@ -56,6 +56,7 @@ import io.legado.app.ui.main.bookshelf.BaseBookshelfFragment
 import io.legado.app.ui.main.bookshelf.style1.BookshelfFragment1
 import io.legado.app.ui.main.bookshelf.style2.BookshelfFragment2
 import io.legado.app.ui.main.category.CategoryFragment
+import io.legado.app.help.autoimport.AutoImport
 import io.legado.app.ui.main.explore.ExploreFragment
 import io.legado.app.ui.main.my.MyFragment
 import io.legado.app.ui.main.rss.RssFragment
@@ -169,6 +170,8 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             setLocalPassword()
             notifyAppCrash()
             //备份同步
+            // 自动导入本地小说目录(新增书自动入书架)
+            launch { AutoImport.startLoop() }
             backupSync()
             //设置回调
             viewModel.setActivityCallback(this@MainActivity)
