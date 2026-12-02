@@ -1,5 +1,6 @@
 package io.legado.app.help.autoimport
 
+import androidx.core.net.toUri
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookGroup
 import io.legado.app.model.localBook.LocalBook
