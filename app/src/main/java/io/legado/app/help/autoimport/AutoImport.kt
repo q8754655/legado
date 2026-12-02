@@ -108,8 +108,11 @@ object AutoImport {
                         g.bookSort = 3
                         g.show = true
                         groupDao.update(g)
-                        val urls = realUrls(paths)
-                        urls.chunked(300).forEach { part -> appDb.bookDao.addGroup(part, g.groupId) }
+                        // 直接按 bookUrl 路径打频道位，导入未完成时也能立即显示 Tab
+                        for (rootName in listOf("小说", "novels_all")) {
+                            appDb.bookDao.addGroupByPath("%/$rootName/$channel/%", g.groupId)
+                        }
+                        AppLog.put("AutoImport 频道组打标: $channel id=${g.groupId}")
                     }
                 }
                 val byGroup = LinkedHashMap<String, MutableList<String>>()
@@ -127,8 +130,13 @@ object AutoImport {
                         g.show = false
                         g.bookSort = 3
                         groupDao.update(g)
-                        val urls = realUrls(paths)
-                        urls.chunked(300).forEach { part -> appDb.bookDao.addGroup(part, g.groupId) }
+                        val ch = name.substringBefore('·', "")
+                        val cat = name.substringAfter('·', name)
+                        if (ch.isNotBlank() && cat.isNotBlank()) {
+                            for (rootName in listOf("小说", "novels_all")) {
+                                appDb.bookDao.addGroupByPath("%/$rootName/$ch/$cat/%", g.groupId)
+                            }
+                        }
                     }
                 }
             }
