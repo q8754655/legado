@@ -1870,4 +1870,6 @@
     <string name="content_search_result_unavailable">This result could not be located reliably in the displayed text. Check text replacement and title settings, then search again.</string>
     <string name="author_book_count">书架作品 · %1$s</string>
     <string name="category">分类</string>
+    <string name="local_book_no_latest">Local book</string>
+    <string name="local_book_toc_hint">Tap to view contents</string>
 </resources>
