@@ -303,10 +303,7 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
     }
 
     override fun openBookInfo(book: Book) {
-        startActivity<BookInfoActivity> {
-            putExtra("name", book.name)
-            putExtra("author", book.author)
-        }
+        showBookActions(book)
     }
 
     override fun isUpdate(bookUrl: String): Boolean {
