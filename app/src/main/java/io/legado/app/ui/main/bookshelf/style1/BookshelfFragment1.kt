@@ -101,10 +101,12 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
                 bookGroups.addAll(data)
                 adapter.notifyDataSetChanged()
                 selectLastTab()
-                for (i in 0 until adapter.count) {
-                    tabLayout.getTabAt(i)?.view?.setOnLongClickListener {
-                        showGroupActions(i)
-                        true
+                tabLayout.post {
+                    for (i in 0 until adapter.count) {
+                        tabLayout.getTabAt(i)?.view?.setOnLongClickListener {
+                            showGroupActions(i)
+                            true
+                        }
                     }
                 }
             }
