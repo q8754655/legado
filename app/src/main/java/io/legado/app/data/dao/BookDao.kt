@@ -417,6 +417,9 @@ interface BookDao {
     @Query("update books set `group` = `group` | :groupId where bookUrl in (:bookUrls)")
     fun addGroup(bookUrls: List<String>, groupId: Long)
 
+    @Query("update books set `group` = `group` | :groupId where bookUrl like :pattern and (`group` & :groupId) = 0")
+    fun addGroupByPath(pattern: String, groupId: Long): Int
+
     @Query("update books set `group` = `group` - :group where `group` & :group > 0")
     fun removeGroup(group: Long)
 
