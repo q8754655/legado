@@ -618,7 +618,9 @@ class BookInfoActivity :
         tvName.text = book.name
         tvAuthor.text = getString(R.string.author_show, book.getRealAuthor())
         tvOrigin.text = getString(R.string.origin_show, book.originName)
-        tvLasted.text = getString(R.string.lasted_show, book.latestChapterTitle)
+        // 本地书无在线最新章节时显示友好文案, 避免 "最新:null"
+        val latest = book.latestChapterTitle?.takeIf { it.isNotBlank() }
+        tvLasted.text = getString(R.string.lasted_show, latest ?: getString(R.string.local_book_no_latest))
         showBookIntro(book)
         if (book.isWebFile) {
             llToc.gone()
@@ -980,9 +982,11 @@ class BookInfoActivity :
             chapterList.isNullOrEmpty() -> {
                 binding.tvToc.text = getString(
                     R.string.toc_s,
-                    getString(R.string.error_load_toc)
+                    // 本地书目录解析失败改为友好提示
+                    getString(R.string.local_book_toc_hint)
                 )
-                binding.tvLasted.text = getString(R.string.lasted_show, book?.latestChapterTitle)
+                val latest = book?.latestChapterTitle?.takeIf { it.isNotBlank() }
+                binding.tvLasted.text = getString(R.string.lasted_show, latest ?: getString(R.string.local_book_no_latest))
             }
 
             else -> {
