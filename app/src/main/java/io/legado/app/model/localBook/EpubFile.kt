@@ -352,7 +352,8 @@ class EpubFile(var book: Book) : AutoCloseable {
     private fun getChapterList(): ArrayList<BookChapter> {
         val chapterList = ArrayList<BookChapter>()
         epubBook?.let { eBook ->
-            val refs = eBook.tableOfContents.tocReferences
+            // 修复: EPUB3 nav 缺失时 tableOfContents 为 null, 加安全调用避免目录全空
+            val refs = eBook.tableOfContents?.tocReferences
             if (refs == null || refs.isEmpty()) {
                 AppLog.putDebug("Epub: NCX file parse error, check the file: ${book.bookUrl}")
                 val spineReferences = eBook.spine.spineReferences
