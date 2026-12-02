@@ -47,7 +47,7 @@ class CategoryBooksActivity : BaseActivity<ActivityCategoryBooksBinding>() {
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        binding.titleBar.title = "$channel · $category"
+        binding.titleBar.title = if (category.isBlank()) channel else "$channel · $category"
         val columns = max(3, resources.displayMetrics.widthPixels / 260)
         binding.recyclerView.layoutManager = GridLayoutManager(this, columns)
         binding.recyclerView.adapter = adapter
@@ -71,7 +71,9 @@ class CategoryBooksActivity : BaseActivity<ActivityCategoryBooksBinding>() {
         if (segs.size < 4) return false
         val cat = segs[segs.size - 2]
         val ch = segs[segs.size - 3]
-        return ch == channel && cat == category
+        if (ch != channel) return false
+        if (category.isBlank()) return true
+        return cat == category
     }
 
     companion object {
