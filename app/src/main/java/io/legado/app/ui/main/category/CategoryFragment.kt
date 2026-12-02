@@ -17,7 +17,7 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.help.glide.ImageLoader
 import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.primaryTextColor
+import android.graphics.Color
 import io.legado.app.model.localBook.LocalBook
 import io.legado.app.ui.book.category.CategoryBooksActivity
 import io.legado.app.ui.main.MainFragmentInterface
@@ -101,6 +101,8 @@ class CategoryFragment() : BaseFragment(R.layout.fragment_category), MainFragmen
             val channel = segs[segs.size - 3]
             if (!file.contains('.') || category.isBlank() || channel.isBlank()) continue
             if (category.contains('.') || channel.contains(':') || channel.contains('.')) continue
+            // 过滤误解析频道: 纯数字/过短(如路径里的 "0")不是有效分类
+            if (channel.length < 2 || channel.all { it.isDigit() }) continue
             if (file.contains(':')) continue
             out.getOrPut(channel) { linkedMapOf() }
                 .getOrPut(category) { mutableListOf() }.add(book)
@@ -137,7 +139,7 @@ class CategoryFragment() : BaseFragment(R.layout.fragment_category), MainFragmen
             val ch = items[position]
             holder.tv.text = ch
             val selected = ch == currentChannel
-            holder.tv.setTextColor(if (selected) accentColor else primaryTextColor)
+            holder.tv.setTextColor(if (selected) accentColor else Color.GRAY)
             holder.itemView.setOnClickListener {
                 if (currentChannel != ch) {
                     currentChannel = ch
