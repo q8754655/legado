@@ -3,6 +3,7 @@
 package io.legado.app.ui.main.bookshelf.style1
 
 import android.os.Bundle
+import androidx.lifecycle.lifecycleScope
 import androidx.appcompat.app.AlertDialog
 import android.view.View
 import android.view.ViewGroup
