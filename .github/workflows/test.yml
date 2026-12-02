@@ -1,9 +1,9 @@
 name: Test Build
 
 on:
-  #push:
-  #  branches:
-  #    - master
+  push:
+    branches:
+      - master
  #   paths:
  #     - '**'
  #     - '!**/ISSUE_TEMPLATE/**'
