@@ -66,14 +66,9 @@ class CategoryFragment() : BaseFragment(R.layout.fragment_category), MainFragmen
         // 竖屏固定 2 列(真实手机场景: 每列约占半屏, 封面正常竖版);
         // 横屏/平板才按宽度自适应。旧逻辑单看 widthPixels/density, 在低 density 的窄窗口里
         // 会算出 5-6 列, 每列被压成约 70px 窄条, 封面显示不全。
-        val isLandscape = resources.displayMetrics.widthPixels > resources.displayMetrics.heightPixels
-        val columns = if (!isLandscape) {
-            2
-        } else {
-            val density = resources.displayMetrics.density
-            val availableDp = (resources.displayMetrics.widthPixels / density - 96).coerceAtLeast(300f)
-            (availableDp / 150f).toInt().coerceIn(2, 6)
-        }
+        // 起点式两列大封面（用户 11-29 定案、12-03 反馈）：固定 2 列，
+        // 禁止按屏宽自增到 5 列窄条导致封面显示不全。
+        val columns = 2
         rvCategory.layoutManager = GridLayoutManager(requireContext(), columns)
         rvCategory.adapter = categoryAdapter
         rvCategory.doOnLayout {
