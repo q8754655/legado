@@ -3,6 +3,7 @@
 package io.legado.app.ui.main.bookshelf.style1
 
 import android.os.Bundle
+import androidx.appcompat.app.AlertDialog
 import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.widget.SearchView
@@ -27,6 +28,8 @@ import io.legado.app.utils.setEdgeEffectColor
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlin.collections.set
 
 /**
@@ -99,11 +102,52 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
                 selectLastTab()
                 for (i in 0 until adapter.count) {
                     tabLayout.getTabAt(i)?.view?.setOnLongClickListener {
-                        showDialogFragment(GroupEditDialog(bookGroups[i]))
+                        showGroupActions(i)
                         true
                     }
                 }
             }
+        }
+    }
+
+
+    private fun showGroupActions(index: Int) {
+        val group = bookGroups.getOrNull(index) ?: return
+        AlertDialog.Builder(requireContext())
+            .setTitle(group.groupName)
+            .setItems(arrayOf("上移", "下移", "编辑分组", "隐藏分组")) { _, which ->
+                when (which) {
+                    0 -> moveGroup(index, -1)
+                    1 -> moveGroup(index, 1)
+                    2 -> showDialogFragment(GroupEditDialog(group))
+                    3 -> hideGroup(index)
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun moveGroup(index: Int, delta: Int) {
+        val target = index + delta
+        if (target !in bookGroups.indices) {
+            toastOnUi("已经在边缘了")
+            return
+        }
+        val a = bookGroups[index]
+        val b = bookGroups[target]
+        val ao = a.order
+        a.order = b.order
+        b.order = ao
+        lifecycleScope.launch(Dispatchers.IO) {
+            appDb.bookGroupDao.update(a, b)
+        }
+    }
+
+    private fun hideGroup(index: Int) {
+        val group = bookGroups.getOrNull(index) ?: return
+        group.show = false
+        lifecycleScope.launch(Dispatchers.IO) {
+            appDb.bookGroupDao.update(group)
         }
     }
 
