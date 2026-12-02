@@ -11,7 +11,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * 自动导入 + 按飞牛文件夹结构自动建书架分组。带详细日志(确诊用)。
+ * 自动导入 + 按飞牛文件夹结构自动建书架分组。
+ * 顶层只显示频道组(起点/非起点)，分类叶子组隐藏但保留打标；
+ * 分类展示由底部导航“分类”页负责（左频道+右两列）。
  */
 object AutoImport {
 
@@ -29,10 +31,12 @@ object AutoImport {
 
     private suspend fun scanOnce() = withContext(IO) {
         val pathGroup = LinkedHashMap<String, String>()
+        val channelPaths = LinkedHashMap<String, MutableList<String>>()
         for (dir in scanDirs) {
             val root = File(dir)
             if (!root.exists() || !root.isDirectory) {
-                AppLog.put("AutoImport 目录不存在: $dir"); continue
+                AppLog.put("AutoImport 目录不存在: $dir")
+                continue
             }
             val channels = root.listFiles()?.filter { it.isDirectory } ?: continue
             for (channel in channels) {
@@ -40,21 +44,22 @@ object AutoImport {
                 for (cat in cats) {
                     val groupName = "${channel.name}·${cat.name}"
                     cat.listFiles()?.forEach { f ->
-                        if (f.isFile && f.name.endsWith(".epub", true)) pathGroup[f.absolutePath] = groupName
+                        if (f.isFile && f.name.endsWith(".epub", true)) {
+                            pathGroup[f.absolutePath] = groupName
+                            channelPaths.getOrPut(channel.name) { mutableListOf() }.add(f.absolutePath)
+                        }
                     }
                 }
             }
         }
-        AppLog.put("AutoImport 扫描到 ${pathGroup.size} 本, ${pathGroup.values.distinct().size} 个组")
+        AppLog.put("AutoImport 扫描到 ${pathGroup.size} 本, ${pathGroup.values.distinct().size} 个分类, ${channelPaths.size} 个频道")
         if (pathGroup.isEmpty()) return@withContext
 
         val keys = pathGroup.keys.toList()
-        // DB里bookUrl可能是 file:// 前缀, 两种key都查
         val existing = HashSet<String>()
         val keyVariants = LinkedHashMap<String, List<String>>()
         for (k in keys) keyVariants[k] = listOf(k, "file://$k", "file:$k")
-        val allVariants = keyVariants.values.flatten()
-        for (chunk in allVariants.chunked(400)) {
+        for (chunk in keyVariants.values.flatten().chunked(400)) {
             runCatching { existing.addAll(appDb.bookDao.findExistingBookUrls(chunk)) }
         }
         val fresh = keys.filter { k -> keyVariants[k]!!.none { it in existing } }
@@ -64,34 +69,70 @@ object AutoImport {
                 .onFailure { AppLog.put("AutoImport 导入异常: ${it.localizedMessage}") }
         }
 
-        // 全量打组: 用两种key查books表拿真实bookUrl
-        val byGroup = LinkedHashMap<String, MutableList<String>>()
-        for ((path, g) in pathGroup) byGroup.getOrPut(g) { mutableListOf() }.add(path)
-        AppLog.put("AutoImport 开始打组, 组数=${byGroup.size}, canAddGroup=${appDb.bookGroupDao.canAddGroup}")
-        var totalTagged = 0
+        fun realUrls(paths: Collection<String>): List<String> {
+            val urls = ArrayList<String>()
+            for (chunk in paths.chunked(400)) {
+                val variants = chunk.flatMap { listOf(it, "file://$it", "file:$it") }
+                runCatching { urls.addAll(appDb.bookDao.findExistingBookUrls(variants)) }
+            }
+            return urls.distinct()
+        }
+
         runCatching {
             appDb.runInTransaction {
                 val groupDao = appDb.bookGroupDao
+                // 隐藏内置“本地”组
+                groupDao.getByID(BookGroup.IdLocal)?.let { local ->
+                    if (local.show) {
+                        local.show = false
+                        groupDao.update(local)
+                    }
+                }
+                var idx = 0
+                for ((channel, paths) in channelPaths) {
+                    var group = groupDao.getByName(channel)
+                    if (group == null && groupDao.canAddGroup) {
+                        val gid = groupDao.getUnusedId()
+                        group = BookGroup(
+                            groupId = gid,
+                            groupName = channel,
+                            order = -20 + idx,
+                            bookSort = 3,
+                            show = true
+                        )
+                        groupDao.insert(group)
+                        AppLog.put("AutoImport 建频道组: $channel id=$gid")
+                    }
+                    idx++
+                    group?.let { g ->
+                        g.bookSort = 3
+                        g.show = true
+                        groupDao.update(g)
+                        val urls = realUrls(paths)
+                        urls.chunked(300).forEach { part -> appDb.bookDao.addGroup(part, g.groupId) }
+                    }
+                }
+                val byGroup = LinkedHashMap<String, MutableList<String>>()
+                for ((path, g) in pathGroup) byGroup.getOrPut(g) { mutableListOf() }.add(path)
                 for ((name, paths) in byGroup) {
                     var group = groupDao.getByName(name)
                     if (group == null && groupDao.canAddGroup) {
                         val gid = groupDao.getUnusedId()
                         group = BookGroup(groupId = gid, groupName = name, order = groupDao.maxOrder + 1)
                         groupDao.insert(group)
-                        AppLog.put("AutoImport 建组: $name id=$gid")
+                        AppLog.put("AutoImport 建分类组: $name id=$gid")
                     }
-                    group ?: continue
-                    val realUrls = ArrayList<String>()
-                    for (chunk in paths.chunked(400)) {
-                        val variants = chunk.flatMap { listOf(it, "file://$it", "file:$it") }
-                        runCatching { realUrls.addAll(appDb.bookDao.findExistingBookUrls(variants)) }
+                    group?.let { g ->
+                        // 叶子分类组不在顶部 Tab 显示，但保留打标供详情页/管理页使用
+                        g.show = false
+                        g.bookSort = 3
+                        groupDao.update(g)
+                        val urls = realUrls(paths)
+                        urls.chunked(300).forEach { part -> appDb.bookDao.addGroup(part, g.groupId) }
                     }
-                    realUrls.chunked(300).forEach { part -> appDb.bookDao.addGroup(part, group.groupId) }
-                    totalTagged += realUrls.size
-                    if (realUrls.isNotEmpty()) AppLog.put("AutoImport 组 $name 打标 ${realUrls.size} 本")
                 }
             }
         }.onFailure { AppLog.put("AutoImport 打组异常: ${it.javaClass.simpleName} ${it.localizedMessage}") }
-        AppLog.put("AutoImport 完成, 累计打标 $totalTagged 本")
+        AppLog.put("AutoImport 完成")
     }
 }
