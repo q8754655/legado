@@ -1773,6 +1773,8 @@ class ReadBookActivity : BaseReadBookActivity(),
             if (intent.getBooleanExtra("readAloud", false)) {
                 intent.removeExtra("readAloud")
                 ReadBook.readAloud()
+                // WB: 听书入口——启动朗读后弹出听书控制台页
+                showReadAloudDialog()
             }
             loadStates = true
             loadReviewSummaryIfNeeded()
