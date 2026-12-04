@@ -409,7 +409,7 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
                 if (groups.isEmpty()) { toastOnUi("暂无文件夹，请先新建"); newFolderAndMove2(book); return@withContext }
                 val names = groups.map { it.groupName }.toTypedArray()
                 alert(title = "移到文件夹") {
-                    items(names) { _, index ->
+                    items(names.toList()) { _, index ->
                         val gid = groups[index].groupId
                         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
                             appDb.bookDao.addGroup(listOf(book.bookUrl), gid)
