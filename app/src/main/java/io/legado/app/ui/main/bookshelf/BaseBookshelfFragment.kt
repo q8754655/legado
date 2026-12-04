@@ -289,7 +289,7 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
                 putExtra("author", book.author)
             }
         }
-        addItem(if (book.wbIsPinned()) "取消置顶" else "置顶") { pinBook(book) }
+        addItem(if (runCatching { org.json.JSONObject(book.variable ?: "{}").optBoolean("wbPin", false) }.getOrDefault(false)) "取消置顶" else "置顶") { pinBook(book) }
         addItem("移到书架管理") {
             startActivity<BookshelfManageActivity>()
         }
