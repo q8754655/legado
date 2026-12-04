@@ -19,8 +19,11 @@ import io.legado.app.data.AppDatabase
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookGroup
+import org.json.JSONObject
 import io.legado.app.databinding.FragmentBookshelf2Binding
 import io.legado.app.help.config.AppConfig
+import io.legado.app.lib.dialogs.alert
+import kotlinx.coroutines.flow.firstOrNull
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.ui.book.group.GroupEditDialog
@@ -318,10 +321,118 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
 
     override fun onItemLongClick(item: Any) {
         when (item) {
-            is Book -> showBookActions(item)
+            is Book -> showBookActions2(item)
 
             is BookGroup -> showDialogFragment(GroupEditDialog(item))
         }
+    }
+
+
+    /** WB: 长按书底部气泡，含置顶/文件夹/详情 */
+    private fun showBookActions2(book: Book) {
+        val ctx = requireContext()
+        val density = ctx.resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        val dialog = android.app.Dialog(ctx)
+        val box = android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            val bg = android.graphics.drawable.GradientDrawable()
+            bg.setColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.background))
+            bg.cornerRadii = floatArrayOf(dp(16).toFloat(), dp(16).toFloat(), dp(16).toFloat(), dp(16).toFloat(),
+                dp(16).toFloat(), dp(16).toFloat(), dp(16).toFloat(), dp(16).toFloat())
+            background = bg
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+        fun addItem(label: String, action: () -> Unit) {
+            val tv = android.widget.TextView(ctx).apply {
+                text = label; textSize = 16f
+                setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.primaryText))
+                setPadding(dp(16), dp(14), dp(16), dp(14)); minimumHeight = dp(48)
+                setOnClickListener { dialog.dismiss(); action() }
+            }
+            box.addView(tv, android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        val pinned = runCatching { JSONObject(book.variable ?: "{}").optBoolean("wbPin", false) }.getOrDefault(false)
+        addItem("查看详情") { startActivity<BookInfoActivity> { putExtra("name", book.name); putExtra("author", book.author) } }
+        addItem(if (pinned) "取消置顶" else "置顶") { pinBook2(book) }
+        addItem("移到文件夹") { moveToFolder2(book) }
+        addItem("新建文件夹并移入") { newFolderAndMove2(book) }
+        addItem("移到书架管理") { startActivity<io.legado.app.ui.book.manage.BookshelfManageActivity>() }
+        dialog.setContentView(box)
+        dialog.window?.apply {
+            setGravity(android.view.Gravity.BOTTOM)
+            setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+            setDimAmount(0.32f)
+        }
+        dialog.show()
+    }
+
+    private fun pinBook2(book: Book) {
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            val b = appDb.bookDao.getBook(book.bookUrl) ?: book
+            val obj = runCatching { JSONObject(b.variable ?: "{}") }.getOrDefault(JSONObject())
+            val wasPinned = obj.optBoolean("wbPin", false)
+            if (wasPinned) {
+                obj.remove("wbPin"); obj.remove("wbPinSeq"); b.order = 0
+            } else {
+                val maxSeq = appDb.bookDao.all.mapNotNull {
+                    runCatching { JSONObject(it.variable ?: "{}").optInt("wbPinSeq", -1) }.getOrNull()
+                }.maxOrNull() ?: -1
+                val seq = maxSeq + 1
+                obj.put("wbPin", true); obj.put("wbPinSeq", seq)
+                b.order = -2000000000 + seq
+                b.durChapterTime = System.currentTimeMillis()
+            }
+            b.variable = obj.toString()
+            appDb.bookDao.update(b)
+            withContext(Dispatchers.Main) { toastOnUi(if (wasPinned) "已取消置顶" else "已置顶") }
+        }
+    }
+
+    private fun moveToFolder2(book: Book) {
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            val groups = appDb.bookGroupDao.all.filter { it.groupId > 0 }
+            withContext(Dispatchers.Main) {
+                if (groups.isEmpty()) { toastOnUi("暂无文件夹，请先新建"); newFolderAndMove2(book); return@withContext }
+                val names = groups.map { it.groupName }.toTypedArray()
+                alert(title = "移到文件夹") {
+                    items(names) { _, index ->
+                        val gid = groups[index].groupId
+                        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                            appDb.bookDao.addGroup(listOf(book.bookUrl), gid)
+                            withContext(Dispatchers.Main) { toastOnUi("已移到「${groups[index].groupName}」") }
+                        }
+                    }
+                    negativeButton(R.string.cancel)
+                }.show()
+            }
+        }
+    }
+
+    private fun newFolderAndMove2(book: Book) {
+        val ctx = requireContext()
+        val input = android.widget.EditText(ctx).apply { hint = "文件夹名称" }
+        alert(title = "新建文件夹") {
+            setView(input)
+            positiveButton("创建并移入") {
+                val name = input.text?.toString()?.trim()
+                if (name.isNullOrBlank()) { toastOnUi("名称不能为空"); return@positiveButton }
+                viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                    var g = appDb.bookGroupDao.getByName(name)
+                    if (g == null && appDb.bookGroupDao.canAddGroup) {
+                        g = io.legado.app.data.entities.BookGroup(
+                            groupId = appDb.bookGroupDao.getUnusedId(), groupName = name,
+                            order = appDb.bookGroupDao.maxOrder + 1, show = true)
+                        appDb.bookGroupDao.insert(g)
+                    }
+                    g?.let { appDb.bookDao.addGroup(listOf(book.bookUrl), it.groupId) }
+                    withContext(Dispatchers.Main) { toastOnUi("已建文件夹「$name」并移入") }
+                }
+            }
+            negativeButton(R.string.cancel)
+        }.show()
     }
 
     override fun isUpdate(bookUrl: String): Boolean {
