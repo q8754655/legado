@@ -448,7 +448,7 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
         val ctx = requireContext()
         val input = android.widget.EditText(ctx).apply { hint = "文件夹名称" }
         alert(title = "新建文件夹") {
-            setView(input)
+            customView { input }
             positiveButton("创建并移入") {
                 val name = input.text?.toString()?.trim()
                 if (name.isNullOrBlank()) { toastOnUi("名称不能为空"); return@positiveButton }
