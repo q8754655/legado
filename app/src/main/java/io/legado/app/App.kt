@@ -61,7 +61,6 @@ import io.legado.app.utils.defaultSharedPreferences
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.isDebuggable
 import kotlinx.coroutines.launch
-import io.legado.app.help.autoimport.AutoImport
 import org.chromium.base.ThreadUtils
 import splitties.init.appCtx
 import splitties.systemservices.notificationManager
@@ -75,8 +74,6 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        // WB: 启动本地小说自动扫描导入（/sdcard/小说、/sdcard/novels_all）
-        Coroutine.async { AutoImport.startLoop() }
         CrashHandler(this)
         if (isDebuggable) {
             ThreadUtils.hasSubtleSideEffectsSetThreadAssertsDisabledForTesting(true)
