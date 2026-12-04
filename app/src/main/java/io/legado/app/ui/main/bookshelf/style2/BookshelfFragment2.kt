@@ -185,7 +185,7 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
         // WB: 顶部频道 Tab = 数据里的「全部 + 频道组」（叶子分类组已被基类过滤）
         suppressTabCallback = true
         try {
-            val currentTag = tabLayout.getSelectedTab()?.tag
+            val currentTag = tabLayout.getTabAt(tabLayout.selectedTabPosition)?.tag
             tabLayout.removeAllTabs()
             data.forEach { g ->
                 tabLayout.addTab(tabLayout.newTab().setText(g.groupName).setTag(g.groupId))
@@ -246,7 +246,7 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
             if (target != null) {
                 for (i in 0 until tabLayout.tabCount) {
                     if (tabLayout.getTabAt(i)?.tag == target) {
-                        if (tabLayout.getSelectedTab()?.tag != target) tabLayout.getTabAt(i)?.select()
+                        if (tabLayout.getTabAt(tabLayout.selectedTabPosition)?.tag != target) tabLayout.getTabAt(i)?.select()
                         break
                     }
                 }
