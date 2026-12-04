@@ -40,6 +40,7 @@ import io.legado.app.utils.setTintMutate
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.startActivityForBook
+import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -51,6 +52,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.max
 
 /**
@@ -424,7 +426,7 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
         val ctx = requireContext()
         val input = android.widget.EditText(ctx).apply { hint = "文件夹名称" }
         alert(title = "新建文件夹") {
-            setView(input)
+            customView { input }
             positiveButton("创建并移入") {
                 val name = input.text?.toString()?.trim()
                 if (name.isNullOrBlank()) { toastOnUi("名称不能为空"); return@positiveButton }
