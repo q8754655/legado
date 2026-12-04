@@ -385,7 +385,7 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
             }
         }
         addItem(if (book.wbIsPinned()) "取消置顶" else "置顶") { pinBook(book) }
-        addItem("听书") { startActivityForBook(book) { putExtra("wbStartReadAloud", true) } }
+        addItem("听书") { startActivityForBook(book) { putExtra("readAloud", true) } }
         addItem("移到文件夹") { showMoveToFolder(book) }
         addItem("新建文件夹并移入") { showNewFolderAndMove(book) }
         addItem("移到书架管理") { startActivity<BookshelfManageActivity>() }
