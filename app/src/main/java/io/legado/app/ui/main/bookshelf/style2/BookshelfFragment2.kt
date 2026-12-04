@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewConfiguration
 import androidx.appcompat.widget.SearchView
+import com.google.android.material.tabs.TabLayout
 import androidx.core.view.isGone
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -45,11 +46,13 @@ import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -88,11 +91,14 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
     private val bookshelfMargin by lazy { AppConfig.bookshelfMargin }
     private var itemCount = 0
     private var totalRows = 0
+    private val tabLayout: TabLayout by lazy { binding.titleBar.findViewById(R.id.tab_layout) }
+    private var suppressTabCallback = false
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         setSupportToolbar(binding.titleBar.toolbar)
         binding.titleBar.setNavigationOnClickListener { back() }
         bindShelfHeader(binding.shelfHeader)
+        initChannelTabs()
         initRecyclerView()
         initBookGroupData()
         initBooksData()
@@ -176,6 +182,78 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
             bookGroups = data
             bookGroupsFlow.value = data
         }
+        // WB: 顶部频道 Tab = 数据里的「全部 + 频道组」（叶子分类组已被基类过滤）
+        suppressTabCallback = true
+        try {
+            val currentTag = tabLayout.selectedTab?.tag
+            tabLayout.removeAllTabs()
+            data.forEach { g ->
+                tabLayout.addTab(tabLayout.newTab().setText(g.groupName).setTag(g.groupId))
+            }
+            val wanted = when {
+                currentTag is Long && data.any { it.groupId == currentTag } -> currentTag
+                data.any { it.groupId == groupId } -> groupId
+                else -> data.firstOrNull()?.groupId
+            }
+            if (wanted != null) {
+                for (i in 0 until tabLayout.tabCount) {
+                    if (tabLayout.getTabAt(i)?.tag == wanted) {
+                        tabLayout.getTabAt(i)?.select()
+                        break
+                    }
+                }
+            }
+        } finally {
+            suppressTabCallback = false
+        }
+    }
+
+    /** WB: 顶部频道 Tab 点击切换 */
+    private fun initChannelTabs() {
+        tabLayout.tabMode = TabLayout.MODE_SCROLLABLE
+        tabLayout.isTabIndicatorFullWidth = false
+        tabLayout.setSelectedTabIndicatorColor(requireContext().accentColor)
+        tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                if (suppressTabCallback) return
+                val gid = tab.tag as? Long ?: return
+                if (gid != groupId) {
+                    groupId = gid
+                    initBooksData()
+                }
+            }
+            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+            override fun onTabReselected(tab: TabLayout.Tab) = Unit
+        })
+    }
+
+    /** WB: groupId 变化时把顶部 Tab 高亮同步到所属频道 */
+    private fun syncTabSelection() {
+        suppressTabCallback = true
+        try {
+            val target: Long? = when {
+                groupId == BookGroup.IdRoot || groupId == BookGroup.IdAll -> {
+                    bookGroups.firstOrNull { it.groupId == BookGroup.IdAll }?.groupId
+                        ?: bookGroups.firstOrNull()?.groupId
+                }
+                bookGroups.any { it.groupId == groupId } -> groupId
+                else -> {
+                    val cat = appDb.bookGroupDao.all.firstOrNull { it.groupId == groupId }
+                    val chName = cat?.groupName?.substringBefore('·')
+                    bookGroups.firstOrNull { it.groupName == chName }?.groupId
+                }
+            }
+            if (target != null) {
+                for (i in 0 until tabLayout.tabCount) {
+                    if (tabLayout.getTabAt(i)?.tag == target) {
+                        if (tabLayout.selectedTab?.tag != target) tabLayout.getTabAt(i)?.select()
+                        break
+                    }
+                }
+            }
+        } finally {
+            suppressTabCallback = false
+        }
     }
 
     override fun upSort() {
@@ -184,6 +262,7 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
 
     private fun initBooksData() {
         upNavigationIcon()
+        syncTabSelection()
         if (groupId == BookGroup.IdRoot) {
             if (isAdded) {
                 binding.titleBar.title = getString(R.string.bookshelf)
@@ -215,37 +294,41 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
                 }
                 pinned + normal
             }
-            val booksFlow = if (currentGroupId == BookGroup.IdRoot) {
-                val shelfDataFlow = combine(
-                    sortedBooksFlow,
-                    bookDao.flowBookshelfBooks(),
-                ) { currentBooks, allBooks ->
-                    currentBooks to allBooks
-                }.flowWithLifecycleAndDatabaseChangeFirst(
-                    viewLifecycleOwner.lifecycle,
-                    Lifecycle.State.RESUMED,
-                    AppDatabase.BOOK_TABLE_NAME,
-                    AppDatabase.BOOK_GROUP_TABLE_NAME,
-                )
-                combine(shelfDataFlow, bookGroupsFlow) { (currentBooks, allBooks), groups ->
-                    currentBooks to buildBookshelfGroupItems(groups, allBooks)
-                }
-            } else {
-                sortedBooksFlow.map { it to emptyList<BookshelfGroupItem>() }
-                    .flowWithLifecycleAndDatabaseChangeFirst(
-                        viewLifecycleOwner.lifecycle,
-                        Lifecycle.State.RESUMED,
-                        AppDatabase.BOOK_TABLE_NAME,
-                    )
+            // WB 两级导航：全部=频道文件夹卡片；频道=该频道分类文件夹卡片；分类=书
+            val isChannel = currentGroupId > 0 && bookGroups.any {
+                it.groupId == currentGroupId && !it.groupName.contains('·')
             }
+            val channelName = if (isChannel) {
+                bookGroups.firstOrNull { it.groupId == currentGroupId }?.groupName
+            } else null
+            val folderGroupsFlow: Flow<List<BookGroup>> = when {
+                currentGroupId == BookGroup.IdRoot || currentGroupId == BookGroup.IdAll -> bookGroupsFlow
+                channelName != null -> appDb.bookGroupDao.flowAll().map { all ->
+                    all.filter { g -> g.groupId > 0 && g.show && g.groupName.startsWith("$channelName·") }
+                }
+                else -> flowOf(emptyList())
+            }
+            val booksFlow = combine(
+                sortedBooksFlow,
+                bookDao.flowBookshelfBooks(),
+                folderGroupsFlow,
+            ) { currentBooks, allBooks, folderGroups ->
+                val items = buildBookshelfGroupItems(folderGroups, allBooks)
+                val folderLevel = currentGroupId == BookGroup.IdRoot ||
+                        currentGroupId == BookGroup.IdAll || isChannel
+                (if (folderLevel) emptyList<Book>() else currentBooks) to items
+            }.flowWithLifecycleAndDatabaseChangeFirst(
+                viewLifecycleOwner.lifecycle,
+                Lifecycle.State.RESUMED,
+                AppDatabase.BOOK_TABLE_NAME,
+                AppDatabase.BOOK_GROUP_TABLE_NAME,
+            )
             booksFlow.catch {
                 AppLog.put("书架更新出错", it)
             }.conflate().flowOn(Dispatchers.Default).collect { (currentBooks, items) ->
                 if (groupId != currentGroupId) return@collect
                 books = currentBooks
-                if (currentGroupId == BookGroup.IdRoot) {
-                    groupItems = items
-                }
+                groupItems = items
                 booksAdapter.updateItems(currentGroupId)
                 itemCount = getItemCount()
                 val spanCount = bookshelfLayout
@@ -451,17 +534,10 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
     }
 
     fun getItemCount(): Int {
-        return if (groupId == BookGroup.IdRoot) {
-            groupItems.size + books.size
-        } else {
-            books.size
-        }
+        return groupItems.size + books.size
     }
 
     override fun getItems(): List<Any> {
-        if (groupId != BookGroup.IdRoot) {
-            return books
-        }
         return groupItems + books
     }
 
