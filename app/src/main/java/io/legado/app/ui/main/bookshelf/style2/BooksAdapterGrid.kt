@@ -197,7 +197,7 @@ class BooksAdapterGrid(context: Context, callBack: CallBack) :
                 tvName.gone()
             } else {
                 tvName.visible()
-                tvName.text = item.group.groupName
+                tvName.text = item.group.groupName.substringAfter('·')
             }
             ivCover.load(item.group.cover, item.previewBooks)
         }
@@ -210,7 +210,7 @@ class BooksAdapterGrid(context: Context, callBack: CallBack) :
                     val bundle = payloads[i] as Bundle
                     bundle.keySet().forEach {
                         when (it) {
-                            "groupName" -> tvName.text = item.group.groupName
+                            "groupName" -> tvName.text = item.group.groupName.substringAfter('·')
                             "cover" -> ivCover.load(item.group.cover, item.previewBooks)
                         }
                     }
@@ -233,7 +233,7 @@ class BooksAdapterGrid(context: Context, callBack: CallBack) :
         RecyclerView.ViewHolder(binding.root) {
 
         fun onBind(item: BookshelfGroupItem, position: Int) = binding.run {
-            item.group.groupName.let {
+            item.group.groupName.substringAfter('·').let {
                 if (it.isBlank()) {
                     tvName.gone()
                 } else{
@@ -252,7 +252,7 @@ class BooksAdapterGrid(context: Context, callBack: CallBack) :
                     val bundle = payloads[i] as Bundle
                     bundle.keySet().forEach { key ->
                         when (key) {
-                            "groupName" -> item.group.groupName.let {
+                            "groupName" -> item.group.groupName.substringAfter('·').let {
                                 if (it.isBlank()) {
                                     tvName.gone()
                                 } else{
