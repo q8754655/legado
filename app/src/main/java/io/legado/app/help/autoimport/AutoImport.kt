@@ -126,8 +126,8 @@ object AutoImport {
                         AppLog.put("AutoImport 建分类组: $name id=$gid")
                     }
                     group?.let { g ->
-                        // 叶子分类组不在顶部 Tab 显示，但保留打标供详情页/管理页使用
-                        g.show = false
+                        // 文件夹首页：频道/分类组均可见，以文件夹卡片形式展示
+                        g.show = true
                         g.bookSort = 3
                         groupDao.update(g)
                         val ch = name.substringBefore('·', "")
