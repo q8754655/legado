@@ -76,7 +76,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         // WB: 启动本地小说自动扫描导入（/sdcard/小说、/sdcard/novels_all）
-        launch { AutoImport.startLoop() }
+        Coroutine.async { AutoImport.startLoop() }
         CrashHandler(this)
         if (isDebuggable) {
             ThreadUtils.hasSubtleSideEffectsSetThreadAssertsDisabledForTesting(true)
