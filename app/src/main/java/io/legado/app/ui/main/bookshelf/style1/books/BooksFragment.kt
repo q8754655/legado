@@ -430,7 +430,7 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
                 }
                 val names = groups.map { it.groupName }.toTypedArray()
                 alert(title = "移到文件夹") {
-                    items(names) { _, index ->
+                    items(names.toList()) { _, index ->
                         val gid = groups[index].groupId
                         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
                             appDb.bookDao.addGroup(listOf(book.bookUrl), gid)
