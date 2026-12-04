@@ -289,7 +289,7 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
                 putExtra("author", book.author)
             }
         }
-        addItem(if (book.order < 0) "取消置顶" else "置顶") { pinBook(book) }
+        addItem(if (book.wbIsPinned()) "取消置顶" else "置顶") { pinBook(book) }
         addItem("移到书架管理") {
             startActivity<BookshelfManageActivity>()
         }
@@ -305,9 +305,20 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
     protected fun pinBook(book: Book) {
         lifecycleScope.launch(Dispatchers.IO) {
             val b = appDb.bookDao.getBook(book.bookUrl) ?: book
-            val wasPinned = b.order < 0
-            b.order = if (wasPinned) 0 else appDb.bookDao.minOrder - 1
-            if (!wasPinned) b.durChapterTime = System.currentTimeMillis()
+            val obj = runCatching { JSONObject(b.variable ?: "{}") }.getOrDefault(JSONObject())
+            val wasPinned = obj.optBoolean("wbPin", false)
+            if (wasPinned) {
+                obj.remove("wbPin"); obj.remove("wbPinSeq"); b.order = 0
+            } else {
+                val maxSeq = appDb.bookDao.all.mapNotNull {
+                    runCatching { JSONObject(it.variable ?: "{}").optInt("wbPinSeq", -1) }.getOrNull()
+                }.maxOrNull() ?: -1
+                val seq = maxSeq + 1
+                obj.put("wbPin", true); obj.put("wbPinSeq", seq)
+                b.order = -2000000000 + seq
+                b.durChapterTime = System.currentTimeMillis()
+            }
+            b.variable = obj.toString()
             appDb.bookDao.update(b)
             withContext(Dispatchers.Main) {
                 toastOnUi(if (wasPinned) "已取消置顶" else "已置顶")
