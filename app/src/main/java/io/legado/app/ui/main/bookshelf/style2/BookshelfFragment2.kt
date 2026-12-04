@@ -203,7 +203,15 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
         booksFlowJob = viewLifecycleOwner.lifecycleScope.launch {
             val bookDao = appDb.bookDao
             val sortedBooksFlow = bookDao.flowByGroup(currentGroupId).map { currentBooks ->
-                sortBooks(currentBooks, currentGroupId)
+                // WB: 置顶书恒在最上（置顶内部按置顶序号稳定），未置顶按原规则
+                val sorted = sortBooks(currentBooks, currentGroupId)
+                val pinned = sorted.filter {
+                    runCatching { JSONObject(it.variable ?: "{}").optBoolean("wbPin", false) }.getOrDefault(false)
+                }.sortedBy { it.order }
+                val normal = sorted.filterNot {
+                    runCatching { JSONObject(it.variable ?: "{}").optBoolean("wbPin", false) }.getOrDefault(false)
+                }
+                pinned + normal
             }
             val booksFlow = if (currentGroupId == BookGroup.IdRoot) {
                 val shelfDataFlow = combine(
