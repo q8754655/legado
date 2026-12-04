@@ -194,7 +194,7 @@ class BooksAdapterList(context: Context, callBack: CallBack) :
         RecyclerView.ViewHolder(binding.root) {
 
         fun onBind(item: BookshelfGroupItem, position: Int) = binding.run {
-            tvName.text = item.group.groupName
+            tvName.text = item.group.groupName.substringAfter('·')
             ivCover.load(item.group.cover, item.previewBooks)
             flHasNew.gone()
             ivAuthor.gone()
@@ -213,7 +213,7 @@ class BooksAdapterList(context: Context, callBack: CallBack) :
                     val bundle = payloads[i] as Bundle
                     bundle.keySet().forEach {
                         when (it) {
-                            "groupName" -> tvName.text = item.group.groupName
+                            "groupName" -> tvName.text = item.group.groupName.substringAfter('·')
                             "cover" -> ivCover.load(item.group.cover, item.previewBooks)
                         }
                     }
