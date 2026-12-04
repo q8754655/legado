@@ -364,7 +364,7 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
         }
         val pinned = runCatching { JSONObject(book.variable ?: "{}").optBoolean("wbPin", false) }.getOrDefault(false)
         addItem("查看详情") { startActivity<BookInfoActivity> { putExtra("name", book.name); putExtra("author", book.author) } }
-        addItem("听书") { startActivityForBook(book) { putExtra("wbStartReadAloud", true) } }
+        addItem("听书") { startActivityForBook(book) { putExtra("readAloud", true) } }
         addItem(if (pinned) "取消置顶" else "置顶") { pinBook2(book) }
         addItem("移到文件夹") { moveToFolder2(book) }
         addItem("新建文件夹并移入") { newFolderAndMove2(book) }
