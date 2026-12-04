@@ -31,12 +31,16 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookGroup
 import io.legado.app.databinding.FragmentBooksBinding
 import io.legado.app.help.config.AppConfig
+import io.legado.app.lib.dialogs.alert
+import kotlinx.coroutines.flow.firstOrNull
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.ui.book.info.BookInfoActivity
 import io.legado.app.ui.book.manage.BookshelfManageActivity
 import io.legado.app.ui.main.MainViewModel
 import io.legado.app.utils.cnCompare
+import io.legado.app.utils.GSON
+import org.json.JSONObject
 import io.legado.app.utils.flowWithLifecycleAndDatabaseChangeFirst
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.setEdgeEffectColor
@@ -59,6 +63,31 @@ import kotlin.math.max
 /**
  * 书架界面
  */
+/* WB pin helpers: 置顶状态存 variable JSON，避免与 order 冲突（新书 order 天生为负） */
+private const val WB_PIN_KEY = "wbPin"
+private const val WB_PIN_SEQ = "wbPinSeq"
+private const val WB_PIN_ORDER_BASE = -2000000000
+
+private fun Book.wbIsPinned(): Boolean {
+    val v = variable ?: return false
+    return runCatching { JSONObject(v).optBoolean(WB_PIN_KEY, false) }.getOrDefault(false)
+}
+
+private fun Book.wbSetPinned(pinned: Boolean, seq: Int) {
+    val obj = runCatching { JSONObject(variable ?: "{}") }.getOrDefault(JSONObject())
+    if (pinned) {
+        obj.put(WB_PIN_KEY, true)
+        obj.put(WB_PIN_SEQ, seq)
+        order = WB_PIN_ORDER_BASE + seq
+        durChapterTime = System.currentTimeMillis()
+    } else {
+        obj.remove(WB_PIN_KEY)
+        obj.remove(WB_PIN_SEQ)
+        order = 0
+    }
+    variable = obj.toString()
+}
+
 class BooksFragment() : BaseFragment(R.layout.fragment_books),
     BaseBooksAdapter.CallBack {
 
@@ -227,9 +256,11 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
     private fun upRecyclerData() {
         booksFlowJob?.cancel()
         booksFlowJob = viewLifecycleOwner.lifecycleScope.launch {
-            appDb.bookDao.flowByGroup(groupId).map { list ->
-                //排序
-                when (bookSort) {
+            appDb.bookDao.flowByGroup(groupId).map { raw ->
+                // WB: 置顶书恒在最上，置顶内部按置顶序号(order)升序稳定排序，未置顶按原规则
+                val pinned = raw.filter { it.wbIsPinned() }.sortedBy { it.order }
+                val normal = raw.filterNot { it.wbIsPinned() }.let { list ->
+                    when (bookSort) {
                     1 -> list.sortedByDescending { it.latestChapterTime }
                     2 -> list.sortedWith { o1, o2 ->
                         o1.name.cnCompare(o2.name)
@@ -246,8 +277,10 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
                         o1.author.cnCompare(o2.author)
                     }
 
-                    else -> list.sortedByDescending { it.durChapterTime }
+                        else -> list.sortedByDescending { it.durChapterTime }
+                    }
                 }
+                pinned + normal
             }.flowWithLifecycleAndDatabaseChangeFirst(
                 viewLifecycleOwner.lifecycle,
                 Lifecycle.State.RESUMED,
@@ -351,7 +384,9 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
                 putExtra("author", book.author)
             }
         }
-        addItem(if (book.order < 0) "取消置顶" else "置顶") { pinBook(book) }
+        addItem(if (book.wbIsPinned()) "取消置顶" else "置顶") { pinBook(book) }
+        addItem("移到文件夹") { showMoveToFolder(book) }
+        addItem("新建文件夹并移入") { showNewFolderAndMove(book) }
         addItem("移到书架管理") { startActivity<BookshelfManageActivity>() }
         dialog.setContentView(box)
         dialog.window?.apply {
@@ -365,14 +400,74 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
     private fun pinBook(book: Book) {
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             val b = appDb.bookDao.getBook(book.bookUrl) ?: book
-            val wasPinned = b.order < 0
-            b.order = if (wasPinned) 0 else appDb.bookDao.minOrder - 1
-            if (!wasPinned) b.durChapterTime = System.currentTimeMillis()
+            val wasPinned = b.wbIsPinned()
+            val seq = if (wasPinned) 0 else {
+                val maxSeq = appDb.bookDao.all
+                    .filter { it.wbIsPinned() }
+                    .mapNotNull { runCatching { JSONObject(it.variable ?: "{}").optInt(WB_PIN_SEQ, 0) }.getOrNull() }
+                    .maxOrNull() ?: -1
+                maxSeq + 1
+            }
+            b.wbSetPinned(!wasPinned, seq)
             appDb.bookDao.update(b)
             withContext(Dispatchers.Main) {
                 toastOnUi(if (wasPinned) "已取消置顶" else "已置顶")
             }
         }
+    }
+
+    /** 长按书 → 移到已有文件夹（用 AlertDialog 单选） */
+    private fun showMoveToFolder(book: Book) {
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            val groups = appDb.bookGroupDao.flowSelect().firstOrNull { it.isNotEmpty() }
+                ?: appDb.bookGroupDao.all.filter { it.groupId > 0 }
+            withContext(Dispatchers.Main) {
+                if (groups.isEmpty()) {
+                    toastOnUi("暂无文件夹，请先新建")
+                    showNewFolderAndMove(book)
+                    return@withContext
+                }
+                val names = groups.map { it.groupName }.toTypedArray()
+                alert(title = "移到文件夹") {
+                    items(names) { _, index ->
+                        val gid = groups[index].groupId
+                        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                            appDb.bookDao.addGroup(listOf(book.bookUrl), gid)
+                            withContext(Dispatchers.Main) { toastOnUi("已移到「${groups[index].groupName}」") }
+                        }
+                    }
+                    negativeButton(R.string.cancel)
+                }.show()
+            }
+        }
+    }
+
+    /** 长按书 → 新建文件夹并移入 */
+    private fun showNewFolderAndMove(book: Book) {
+        val ctx = requireContext()
+        val input = android.widget.EditText(ctx).apply { hint = "文件夹名称" }
+        alert(title = "新建文件夹") {
+            setView(input)
+            positiveButton("创建并移入") {
+                val name = input.text?.toString()?.trim()
+                if (name.isNullOrBlank()) { toastOnUi("名称不能为空"); return@positiveButton }
+                viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                    var g = appDb.bookGroupDao.getByName(name)
+                    if (g == null && appDb.bookGroupDao.canAddGroup) {
+                        g = io.legado.app.data.entities.BookGroup(
+                            groupId = appDb.bookGroupDao.getUnusedId(),
+                            groupName = name,
+                            order = appDb.bookGroupDao.maxOrder + 1,
+                            show = true,
+                        )
+                        appDb.bookGroupDao.insert(g)
+                    }
+                    g?.let { appDb.bookDao.addGroup(listOf(book.bookUrl), it.groupId) }
+                    withContext(Dispatchers.Main) { toastOnUi("已建文件夹「$name」并移入") }
+                }
+            }
+            negativeButton(R.string.cancel)
+        }.show()
     }
 
     override fun isUpdate(bookUrl: String): Boolean {
